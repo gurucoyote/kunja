@@ -16,6 +16,7 @@ Kunja is a Go-based command-line client for the Vikunja task management API, bui
 - `./kunja login` authenticates the CLI against the Vikunja API.
 - `./kunja project-users <PROJECT_ID>` enumerates users assigned to a project.
 - `./kunja mcp` starts the MCP server (useful for Codex or the MCP Inspector); see `run-inspector.sh` for an end-to-end example.
+- Append `--script` to any invocation (e.g., `./kunja --script projects`) to run a single command and exit without dropping into REPL mode—useful for automation or scripting.
 
 ## Build, Test, and Development Commands
 - `go build -o kunja .` builds the CLI binary; run from the repo root after dependency updates.
@@ -24,6 +25,7 @@ Kunja is a Go-based command-line client for the Vikunja task management API, bui
 
 ## Coding Style & Naming Conventions
 - Format Go sources with `gofmt`; run `gofmt -w <files>` before committing.
+- Run `goimports` on touched Go files to keep imports tidy and remove unused ones before formatting.
 - Favor descriptive function names and keep MCP tool identifiers snake_case (e.g., `time_add`) to satisfy Codex constraints.
 - For JSON/http structs, match Vikunja field casing and document quirks inline with concise comments.
 
@@ -40,3 +42,32 @@ Kunja is a Go-based command-line client for the Vikunja task management API, bui
 ## MCP Integration Tips
 - When exposing new tools, register them in `cmd/mcp.go`, ensure argument names are CLI-friendly, and document usage in the help output.
 - After additions, verify Codex discovery with `codex mcp list` and a smoke test conversation.
+
+## User Story Capture Helper
+- Trigger this workflow whenever the user explicitly asks for a “user story,” “story card,” or similar artifact; confirm intent if ambiguous.
+- Collect the triad (`As a …`, `I want …`, `So that …`) plus acceptance criteria and metadata (priority, tags, related issues) via follow-up questions until each field is clear.
+- Present the formatted story back for explicit approval before saving anything, using this template:
+  ```
+  As a <role>,
+  I want <goal>,
+  So that <reason>.
+
+  Acceptance Criteria:
+  - <criterion>
+
+  Notes:
+  - Priority: <P1/P2/etc>
+  - Tags: <comma-separated>
+  - Source: <link or "chat request">
+  ```
+- After approval, append the story to `user-stories.txt` at the repo root. Create the file if missing, separate entries with `---`, and include an ISO-8601 timestamp plus the agent name.
+- Never overwrite previous stories; always append and mention in your final message that the story was captured and logged.
+
+## Blood Mirror Critic Helper
+- Activate this mode when the user explicitly asks for a harsh critique, “blood mirror,” or a broad expert review of the Kunja codebase/features; default to implementation work otherwise.
+- Before writing the critique, skim the relevant code plus supporting docs (e.g., `CONFIGURATION.md`, `CobraToMcpHowto.txt`, `refactorTasks.txt`, `run-inspector.sh`) so findings reference actual requirements.
+- Structure the output strictly as:
+  1. **Findings** ordered by severity with file:line references or doc sections.
+  2. **Gaps/Risks** covering unknowns or missing data.
+  3. **Next Actions** listing concrete remediation steps.
+- Deliver blunt, evidence-based observations—no compliments or fixes during the critique itself. Addressed fixes belong to a follow-up request outside Blood Mirror mode.
