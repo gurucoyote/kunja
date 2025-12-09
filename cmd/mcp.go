@@ -37,7 +37,9 @@ func prepareServices(ctx context.Context) (context.Context, Services, error) {
 		return ctx, Services{}, fmt.Errorf("missing token or baseurl – run `kunja login` first")
 	}
 
-	client := api.NewApiClient(base, token)
+	client := api.NewApiClient(base, token, api.ClientOptions{
+		InsecureSkipVerify: viper.GetBool("insecure"),
+	})
 	client.SetCredentials(viper.GetString("username"), viper.GetString("password"))
 	adapter := vikunja.New(client)
 
@@ -55,12 +57,16 @@ func listHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolRes
 	argMap, _ := req.Params.Arguments.(map[string]interface{})
 	showAll, _ := argMap["all"].(bool)
 	verbose, _ := argMap["verbose"].(bool)
+	limit := viper.GetInt("limit")
+	if rawLimit, ok := argMap["limit"].(float64); ok {
+		limit = int(rawLimit)
+	}
 
 	ctx, svc, err := prepareServices(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out, err := buildTaskList(ctx, svc, verbose, showAll)
+	out, err := buildTaskList(ctx, svc, verbose, showAll, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -86,6 +92,7 @@ func buildMCPServer() *server.MCPServer {
 		mcp.WithDescription("List tasks sorted by urgency. By default only open tasks are returned; set all=true if you also want to see completed (done) tasks."),
 		mcp.WithBoolean("all", mcp.Description("include done tasks – use only if you also want to see completed tasks")),
 		mcp.WithBoolean("verbose", mcp.Description("return raw JSON instead of table")),
+		mcp.WithNumber("limit", mcp.Description("maximum number of tasks to fetch (0 = unlimited)")),
 	)
 	s.AddTool(listTool, listHandler)
 	BuiltinTools = append(BuiltinTools, listTool)

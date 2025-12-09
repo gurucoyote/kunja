@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,16 +22,30 @@ type ApiClient struct {
 	Verbose    bool
 }
 
+// ClientOptions controls transport-level behavior for ApiClient.
+type ClientOptions struct {
+	InsecureSkipVerify bool
+}
+
 // tokenRefreshAttemptedKey marks a context that already retried a token refresh once.
 // Prevents infinite refresh loops on repeated 401 responses.
 type tokenRefreshAttemptedKey struct{}
 
-func NewApiClient(baseURL string, token string) *ApiClient {
+func NewApiClient(baseURL string, token string, opts ...ClientOptions) *ApiClient {
+	var cfg ClientOptions
+	if len(opts) > 0 {
+		cfg = opts[0]
+	}
+
 	transport := &http.Transport{
 		MaxIdleConns:        100,
 		MaxIdleConnsPerHost: 10,
 		IdleConnTimeout:     90 * time.Second,
 	}
+	if cfg.InsecureSkipVerify {
+		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+	}
+
 	return &ApiClient{
 		HttpClient: &http.Client{
 			Timeout:   15 * time.Second,
@@ -179,10 +194,6 @@ func (client *ApiClient) postCtx(ctx context.Context, apiPath string, payload st
 	}
 	return string(respBody), nil
 }
-
-
-
-
 
 func (client *ApiClient) Login(ctx context.Context, username string, password string, totp_passcode string) (string, error) {
 	payload := map[string]string{
