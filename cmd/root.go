@@ -26,7 +26,14 @@ type Services struct {
 
 type ctxKey int
 
-const servicesKey ctxKey = iota
+const (
+	servicesKey ctxKey = iota
+)
+
+const (
+	annotationNoAuth   = "no_auth"
+	annotationSkipRepl = "skip_repl"
+)
 
 func getServices(cmd *cobra.Command) Services {
 	svc, _ := cmd.Context().Value(servicesKey).(Services)
@@ -34,20 +41,25 @@ func getServices(cmd *cobra.Command) Services {
 }
 
 var (
-	Verbose  bool
-	Username string
-	Password string
-	BaseUrl  string
-	ShowAll  bool
+	Verbose    bool
+	Username   string
+	Password   string
+	BaseUrl    string
+	ShowAll    bool
+	Insecure   bool
+	TaskLimit  int
+	ScriptMode bool
 )
+
+var lastExecutedCmd *cobra.Command
 
 var rootCmd = &cobra.Command{
 	Use:   "kunja",
 	Short: "A CLI client for the Vikunja task management API",
 	Long:  `A CLI client for the Vikunja task management API. It allows you to interact with the Vikunja API from the command line.`,
 	PersistentPreRun: func(cmd *cobra.Command, args []string) {
-		// Skip authentication check when running the `login` command
-		if cmd.Name() == "login" {
+		lastExecutedCmd = cmd
+		if !commandRequiresAuth(cmd) {
 			return
 		}
 		token := viper.GetString("token")
@@ -56,7 +68,9 @@ var rootCmd = &cobra.Command{
 			os.Exit(1)
 		}
 
-		client := api.NewApiClient(viper.GetString("baseUrl"), token)
+		client := api.NewApiClient(viper.GetString("baseUrl"), token, api.ClientOptions{
+			InsecureSkipVerify: viper.GetBool("insecure"),
+		})
 		client.SetCredentials(viper.GetString("username"), viper.GetString("password"))
 		adapter := vikunja.New(client)
 
@@ -72,27 +86,8 @@ var rootCmd = &cobra.Command{
 	},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		svc := getServices(cmd)
-		// Ask the API to return only open tasks unless --all is set.
-		params := api.GetAllTasksParams{PerPage: 100}
-		if !ShowAll {
-			params.FilterBy = "done"
-			params.FilterValue = "false"
-			params.FilterComparator = "equals"
-		}
-		allTasks, err := fetchTasks(cmd.Context(), svc, params, 100)
-		if err != nil {
-			return err
-		}
-		if Verbose {
-			formattedTasks, _ := json.MarshalIndent(allTasks, "", "  ")
-			fmt.Println(string(formattedTasks))
-		}
-
-		// API already filtered when --all is not set.
-		// tasks := allTasks
-
-		// Sort tasks by urgency in descending order, then by ID in descending order
-		out, err := buildTaskList(cmd.Context(), svc, Verbose, ShowAll)
+		limit := viper.GetInt("limit")
+		out, err := buildTaskList(cmd.Context(), svc, Verbose, ShowAll, limit)
 		if err != nil {
 			return err
 		}
@@ -101,9 +96,9 @@ var rootCmd = &cobra.Command{
 	},
 }
 
- // fetchTasks retrieves tasks across multiple pages until it has either
- // collected `limit` tasks or there are no more pages.  Vikunja currently
- // caps per_page at 50, so we request that maximum and loop.
+// fetchTasks retrieves tasks across multiple pages until it has either
+// collected `limit` tasks or there are no more pages.  Vikunja currently
+// caps per_page at 50, so we request that maximum and loop.
 func fetchTasks(ctx context.Context, svc Services, base api.GetAllTasksParams, limit int) ([]api.Task, error) {
 	const perPage = 50
 	base.PerPage = perPage
@@ -128,7 +123,7 @@ func fetchTasks(ctx context.Context, svc Services, base api.GetAllTasksParams, l
 	return all, nil
 }
 
-func buildTaskList(ctx context.Context, svc Services, verbose, showAll bool) (string, error) {
+func buildTaskList(ctx context.Context, svc Services, verbose, showAll bool, limit int) (string, error) {
 	// When --all is not set, ask Vikunja to return only the open tasks.
 	params := api.GetAllTasksParams{PerPage: 100}
 	if !showAll {
@@ -137,7 +132,7 @@ func buildTaskList(ctx context.Context, svc Services, verbose, showAll bool) (st
 		params.FilterComparator = "equals"
 	}
 
-	allTasks, err := fetchTasks(ctx, svc, params, 100)
+	allTasks, err := fetchTasks(ctx, svc, params, limit)
 	if err != nil {
 		return "", err
 	}
@@ -178,6 +173,39 @@ func buildTaskList(ctx context.Context, svc Services, verbose, showAll bool) (st
 	return b.String(), nil
 }
 
+func commandRequiresAuth(cmd *cobra.Command) bool {
+	if cmd == nil {
+		return true
+	}
+	if cmd.Name() == "help" {
+		return false
+	}
+	if helpFlagEnabled(cmd) {
+		return false
+	}
+	if hasAnnotation(cmd, annotationNoAuth) {
+		return false
+	}
+	return true
+}
+
+func helpFlagEnabled(cmd *cobra.Command) bool {
+	if cmd == nil {
+		return false
+	}
+	if flag := cmd.Flags().Lookup("help"); flag != nil && flag.Changed {
+		return true
+	}
+	return false
+}
+
+func hasAnnotation(cmd *cobra.Command, key string) bool {
+	if cmd == nil || cmd.Annotations == nil {
+		return false
+	}
+	return cmd.Annotations[key] == "true"
+}
+
 func init() {
 	cobra.OnInitialize(initConfig)
 	rootCmd.PersistentFlags().BoolVarP(&Verbose, "verbose", "v", false, "verbose output")
@@ -185,11 +213,16 @@ func init() {
 	rootCmd.PersistentFlags().StringVarP(&Password, "password", "p", "", "password for the API (can also be set with KUNJA_PASSWORD environment variable)")
 	rootCmd.PersistentFlags().StringVarP(&BaseUrl, "baseurl", "b", "", "base URL for the API (can also be set with KUNJA_BASEURL environment variable)")
 	rootCmd.PersistentFlags().BoolVarP(&ShowAll, "all", "a", false, "show all tasks")
+	rootCmd.PersistentFlags().BoolVar(&Insecure, "insecure", false, "skip TLS certificate verification (use only when you fully trust the endpoint)")
+	rootCmd.PersistentFlags().IntVar(&TaskLimit, "limit", 0, "maximum number of tasks to fetch (0 = unlimited)")
+	rootCmd.PersistentFlags().BoolVar(&ScriptMode, "script", false, "execute a single command and exit (skip REPL mode)")
 	viper.BindPFlag("verbose", rootCmd.PersistentFlags().Lookup("verbose"))
 	viper.BindPFlag("username", rootCmd.PersistentFlags().Lookup("username"))
 	viper.BindPFlag("password", rootCmd.PersistentFlags().Lookup("password"))
 	viper.BindPFlag("baseurl", rootCmd.PersistentFlags().Lookup("baseurl"))
 	viper.BindPFlag("all", rootCmd.PersistentFlags().Lookup("all"))
+	viper.BindPFlag("insecure", rootCmd.PersistentFlags().Lookup("insecure"))
+	viper.BindPFlag("limit", rootCmd.PersistentFlags().Lookup("limit"))
 
 }
 

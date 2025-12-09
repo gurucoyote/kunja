@@ -51,6 +51,9 @@ func Execute() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	if !shouldEnterRepl(lastExecutedCmd) {
+		return
+	}
 	// enter continuous loop for further commands
 	for {
 		input := GetUserInput()
@@ -63,11 +66,15 @@ func Execute() {
 }
 
 var ExitCmd = &cobra.Command{
-	Use:         "exit",
-	Aliases:     []string{"q", "Q", "bye"},
-	Short:       "Exit the application",
-	Annotations: map[string]string{"skip_mcp": "true"},
-	Long:        `This command will exit the application.`,
+	Use:     "exit",
+	Aliases: []string{"q", "Q", "bye"},
+	Short:   "Exit the application",
+	Annotations: map[string]string{
+		"skip_mcp":         "true",
+		annotationNoAuth:   "true",
+		annotationSkipRepl: "true",
+	},
+	Long: `This command will exit the application.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fmt.Println("Goodbye!")
 		os.Exit(0)
@@ -77,4 +84,20 @@ var ExitCmd = &cobra.Command{
 
 func init() {
 	rootCmd.AddCommand(ExitCmd)
+}
+
+func shouldEnterRepl(cmd *cobra.Command) bool {
+	if ScriptMode {
+		return false
+	}
+	if cmd != nil && cmd.Name() == "help" {
+		return false
+	}
+	if helpFlagEnabled(cmd) {
+		return false
+	}
+	if hasAnnotation(cmd, annotationSkipRepl) {
+		return false
+	}
+	return true
 }

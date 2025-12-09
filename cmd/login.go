@@ -11,9 +11,12 @@ import (
 )
 
 var loginCmd = &cobra.Command{
-	Use:         "login",
-	Short:       "Authenticate with the Vikunja API and store the token in the config",
-	Annotations: map[string]string{"skip_mcp": "true"},
+	Use:   "login",
+	Short: "Authenticate with the Vikunja API and store the token in the config",
+	Annotations: map[string]string{
+		"skip_mcp":       "true",
+		annotationNoAuth: "true",
+	},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := cmd.Context()
 		username := viper.GetString("username")
@@ -25,7 +28,9 @@ var loginCmd = &cobra.Command{
 			return fmt.Errorf("username, password and baseurl must be set")
 		}
 
-		client := api.NewApiClient(baseURL, "")
+		client := api.NewApiClient(baseURL, "", api.ClientOptions{
+			InsecureSkipVerify: viper.GetBool("insecure"),
+		})
 		adapter := vikunja.New(client)
 
 		token, err := adapter.Login(ctx, username, password, "")
