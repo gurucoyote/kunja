@@ -71,3 +71,12 @@ Kunja is a Go-based command-line client for the Vikunja task management API, bui
   2. **Gaps/Risks** covering unknowns or missing data.
   3. **Next Actions** listing concrete remediation steps.
 - Deliver blunt, evidence-based observations—no compliments or fixes during the critique itself. Addressed fixes belong to a follow-up request outside Blood Mirror mode.
+
+## Sprache
+
+- Code und Doku sind englisch, soweit es geht: Bezeichner, Funktionsnamen,
+  Schalter, Fehlermeldungen und alles, was das Programm auf stdout und stderr
+  ausgibt, ebenso README, Kommentare und Commit-fähige Doku.
+- Design- und Notizdateien dürfen gemischt sein, dort steht die Sprache im
+  Dienst des Inhalts.
+- Commit-Nachrichten dürfen deutsch bleiben.
