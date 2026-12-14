@@ -1,85 +1,93 @@
-# Project Overview
+# AGENTS.md
 
-Kunja is a Go-based command-line client for the Vikunja task management API, built with Cobra. The project is in the process of evolving into a Model Context Protocol (MCP) server so that its capabilities can be exposed as tools for automation. A legacy Python client lives in `python/` strictly as a reference; it is deprecated and must not receive functional updates.
+Kunja is a small task tracker for two people: Go, SQLite, one HTTP API, a
+server binary and a CLI binary. The design is in
+`docs/design/tracker-server.md`; read it before changing behaviour.
 
-# Repository Guidelines
+The old Vikunja CLI client still lives in `cmd/`, `api/`, `adapter/`,
+`internal/core`, `internal/service` and `pkg/`. It is legacy reference only;
+new features go into `internal/tracker` and `internal/httpapi`.
 
-## Project Structure & Module Organization
-- `cmd/` holds Cobra commands; `cmd/mcp.go` builds the Model Context Protocol (MCP) server interface.
-- `internal/core` and `internal/service` implement business logic and service abstractions consumed by adapters.
-- `adapter/vikunja` adapts the Vikunja REST API client from `api/` to the service interfaces.
-- `python/` contains an older, reference-only client; treat it as read-only context when updating behavior.
-- Top-level scripts such as `run-inspector.sh` and `refactorTasks.txt` document MCP experiments and refactors.
+## Layout
 
-## Common CLI Commands
-- `./kunja` lists open tasks using the authenticated Vikunja account.
-- `./kunja login` authenticates the CLI against the Vikunja API.
-- `./kunja project-users <PROJECT_ID>` enumerates users assigned to a project.
-- `./kunja mcp` starts the MCP server (useful for Codex or the MCP Inspector); see `run-inspector.sh` for an end-to-end example.
-- Append `--script` to any invocation (e.g., `./kunja --script projects`) to run a single command and exit without dropping into REPL mode—useful for automation or scripting.
+- `internal/tracker/`: storage and rules. State is derived by `DeriveState`
+  after every mutation and is never accepted from a client.
+- `internal/httpapi/`: routes, auth (session cookie or bearer token), JSON
+  encoding, error-to-status mapping.
+- `cmd/kunjad/`: server binary (flags, shutdown, exit codes).
+- `cmd/`, `api/`, `adapter/`: legacy CLI client.
+- `scripts/build.sh`: builds `kunja` and `kunjad` into the repo root.
+- `scripts/check-all.sh`: the full check (gofmt, go fix, build, vet, test,
+  race, staticcheck, govulncheck, licence check, build, live battery).
+- `scripts/test-kunjad.sh`: live battery against the built `kunjad`.
+- `scripts/third-party-notices.py`: generates/checks THIRD_PARTY_NOTICES.md.
 
-## Build, Test, and Development Commands
-- `go build -o kunja .` builds the CLI binary; run from the repo root after dependency updates.
-- `GOCACHE=$(mktemp -d) go test ./...` executes Go unit tests without requiring write access to the default build cache.
-- `./kunja mcp` launches the MCP server over stdio for integration with Codex or the MCP Inspector.
+## Build and check
 
-## Coding Style & Naming Conventions
-- Format Go sources with `gofmt`; run `gofmt -w <files>` before committing.
-- Run `goimports` on touched Go files to keep imports tidy and remove unused ones before formatting.
-- Favor descriptive function names and keep MCP tool identifiers snake_case (e.g., `time_add`) to satisfy Codex constraints.
-- For JSON/http structs, match Vikunja field casing and document quirks inline with concise comments.
+    export GOTOOLCHAIN=auto
+    scripts/check-all.sh
 
-## Testing Guidelines
-- Go testing uses the standard library’s `testing` package; place tests alongside implementation files with `_test.go` suffixes.
-- Prefer table-driven tests for service logic and adapters; stub external APIs via the service interfaces defined under `internal`.
-- Run the test command above prior to submitting changes; include reproduction steps for any failing cases in PRs.
+`go.mod` pins the full patch version (`go 1.27.5`); the installed toolchain is
+older, so `GOTOOLCHAIN=auto` is required. `go test` alone is not done: the
+live battery runs the built binary through setup, login, task lifecycle and
+an unauthenticated request.
 
-## Commit & Pull Request Guidelines
-- Write imperative commit subjects under 72 characters (e.g., `Fix MCP time tool names`).
-- Group related changes per commit, summarizing scope and impact in the body when necessary.
-- PRs should describe the problem, solution, and validation (tests, manual runs). Link related issues and attach screenshots or logs for CLI output when meaningful.
+## Rules that must hold
 
-## MCP Integration Tips
-- When exposing new tools, register them in `cmd/mcp.go`, ensure argument names are CLI-friendly, and document usage in the help output.
-- After additions, verify Codex discovery with `codex mcp list` and a smoke test conversation.
+- PATCH never moves state. Transitions go through `start`, `finish`, `reject`,
+  `reopen`, `discard`.
+- Owner and assignee are the approver set. A task with no assignee cannot be
+  finished; a stranger cannot approve.
+- Editing a finished or accepted task withdraws approvals and puts it back to
+  work. Parent acceptance waits for all children to be closed.
+- Passwords: PBKDF2-HMAC-SHA256 with random salt and parameters in the stored
+  hash. Session and API tokens are stored only as SHA-256 hashes.
+- Error messages and everything on stdout/stderr are English.
+- Dates are `YYYY-MM-DD`; timestamps are RFC3339.
+- Never hardcode the old Vikunja base URL; configuration comes from flags,
+  environment or config file.
 
-## User Story Capture Helper
-- Trigger this workflow whenever the user explicitly asks for a “user story,” “story card,” or similar artifact; confirm intent if ambiguous.
-- Collect the triad (`As a …`, `I want …`, `So that …`) plus acceptance criteria and metadata (priority, tags, related issues) via follow-up questions until each field is clear.
-- Present the formatted story back for explicit approval before saving anything, using this template:
-  ```
-  As a <role>,
-  I want <goal>,
-  So that <reason>.
+## Tests
 
-  Acceptance Criteria:
-  - <criterion>
+Tests are claims about behaviour. Every new test needs a red proof: it must
+fail against the old source or a minimal sabotage of the production line, with
+`-count=1`, and pass after restoring. A test that cannot be made to fail for
+the right reason is not accepted. Keep the named examples and add table cases
+or properties where a rule has boundaries.
 
-  Notes:
-  - Priority: <P1/P2/etc>
-  - Tags: <comma-separated>
-  - Source: <link or "chat request">
-  ```
-- After approval, append the story to `user-stories.txt` at the repo root. Create the file if missing, separate entries with `---`, and include an ISO-8601 timestamp plus the agent name.
-- Never overwrite previous stories; always append and mention in your final message that the story was captured and logged.
+## Licence
 
-## Blood Mirror Critic Helper
-- Activate this mode when the user explicitly asks for a harsh critique, “blood mirror,” or a broad expert review of the Kunja codebase/features; default to implementation work otherwise.
-- Before writing the critique, skim the relevant code plus supporting docs (e.g., `CONFIGURATION.md`, `CobraToMcpHowto.txt`, `refactorTasks.txt`, `run-inspector.sh`) so findings reference actual requirements.
-- Structure the output strictly as:
-  1. **Findings** ordered by severity with file:line references or doc sections.
-  2. **Gaps/Risks** covering unknowns or missing data.
-  3. **Next Actions** listing concrete remediation steps.
-- Deliver blunt, evidence-based observations—no compliments or fixes during the critique itself. Addressed fixes belong to a follow-up request outside Blood Mirror mode.
+BSD-3-Clause (see LICENSE). NOTICE names the modules that need a notice;
+THIRD_PARTY_NOTICES.md is generated from the module cache and checked in
+`scripts/check-all.sh`. A module without a licence file fails the generator.
+
+## Git
+
+The remote is `origin` on GitHub, but pushing is a manual step: only when
+Martin asks for it in that session, never as part of a session. Commit
+atomically, one topic per commit, imperative subject under 72 characters.
 
 ## Sprache
 
-- Diese Regel gilt für CODE: Bezeichner, Funktionsnamen, Schalter,
-  Fehlermeldungen, alles was das Programm auf stdout und stderr ausgibt, und
-  Code-Kommentare sind englisch.
-- Fortschritts- und Lernnotizen (progress.txt, learnings.txt) gelten als
-  Code-Dokumentation und folgen der Projektsprache, also Englisch. Bestehende
-  Einträge dürfen bleiben, wie sie sind; neue werden englisch geschrieben.
-- INHALTE bleiben in ihrer Sprache, in der Regel Deutsch: Storys, Kanon,
-  Coaching-Material, Bazaarat-Texte, Notizen, Design- und Plandokumente.
-- Commit-Nachrichten dürfen deutsch bleiben.
+- Code: identifiers, function names, flags, error messages, everything printed
+  to stdout/stderr, and code comments are English.
+- progress.txt and learnings.txt count as code documentation: English.
+- Content stays German (README, design documents, notes, commit messages may
+  be German) and uses real umlauts (ä, ö, ü, ß), never ae/oe/ue/ss.
+
+## User Story Capture Helper
+
+Trigger this workflow only when the user explicitly asks for a "user story",
+"story card" or similar artifact; confirm intent if ambiguous. Collect
+`As a ...`, `I want ...`, `So that ...`, acceptance criteria and metadata,
+present the formatted story for approval, then append it to `user-stories.txt`
+at the repo root (create if missing, separate entries with `---`, ISO-8601
+timestamp plus agent name, never overwrite). Mention in the final message that
+the story was captured.
+
+## Blood Mirror Critic Helper
+
+Activate only when the user explicitly asks for a harsh critique or "blood
+mirror". Read the relevant code and design docs first, then report strictly as
+1. Findings ordered by severity with file:line references, 2. Gaps/Risks,
+3. Next Actions. Blunt and evidence-based; no fixes during the critique.

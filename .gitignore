@@ -1,21 +1,30 @@
-.aider*
-.*swp
+# Binaries built by scripts/build.sh or `go build` in the repository root.
+# Anchored: an unanchored pattern would also hide cmd/<name>/ sources.
+/kunja
+/kunja.exe
+/kunjad
+/kunjad.exe
+
+# Local state, caches and editor/agent leftovers.
 /go/
 /.cache/
 /.kunja/
-inspector.config.json
-/kunja
-/kunja.exe
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
 *.log
-output.txt
+*.test
 cmd.history
-CobraAndMcp.txt
-GEMINI.md
+
+# Legacy local reference files that are not part of the tree.
+.aider*
+.*swp
+output.txt
 docs.json
 shortdocs.json
 mcp-sample.txt
-adapter/\*go
-internal/\*go
-api/\*/
-api/\*/\*go
-python/
+inspector.config.json
+CobraAndMcp.txt
+GEMINI.md
+/python/

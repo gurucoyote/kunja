@@ -1,0 +1,24 @@
+kunja
+Copyright 2026 Guru Coyote
+
+kunja is distributed under the BSD-3-Clause licence (see LICENSE).
+
+It links third-party Go modules. NOTICE names the modules whose licences ask
+for a notice or copyright line; the licence texts themselves are generated
+into THIRD_PARTY_NOTICES.md by scripts/third-party-notices.py. A binary handed
+out must carry that file beside NOTICE and LICENSE.
+
+No module is modified.
+
+Apache License, Version 2.0
+    github.com/mark3labs/mcp-go v0.30.0
+    golang.org/x/term
+        The module's NOTICE file, if any, is copied verbatim into
+        THIRD_PARTY_NOTICES.md.
+
+BSD-3-Clause and MIT
+    The remaining modules are BSD-3-Clause, MIT or ISC; their copyright lines
+    and full licence texts are in THIRD_PARTY_NOTICES.md.
+
+Standard library
+    Go standard library code is BSD-3-Clause, Copyright the Go Authors.

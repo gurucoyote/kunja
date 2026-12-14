@@ -1,0 +1,49 @@
+#!/bin/sh
+# Live battery against the built kunjad binary: setup, login, task lifecycle.
+# Usage: ./scripts/test-kunjad.sh ./kunjad
+set -eu
+cd "$(dirname "$0")/.."
+BIN=${1:-./kunjad}
+PORT=${KUNJA_TEST_PORT:-18089}
+DB=$(mktemp -d)/kunja.db
+LOG=$(mktemp)
+
+"$BIN" --addr "127.0.0.1:$PORT" --db "$DB" >"$LOG" 2>&1 &
+PID=$!
+cleanup() {
+	kill "$PID" 2>/dev/null || true
+	wait "$PID" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+i=0
+until curl -fsS "http://127.0.0.1:$PORT/healthz" >/dev/null 2>&1; do
+	i=$((i + 1))
+	if [ "$i" -gt 50 ]; then
+		echo "kunjad did not become healthy; log:"
+		cat "$LOG"
+		exit 1
+	fi
+	sleep 0.1
+done
+
+JAR=$(mktemp)
+API="http://127.0.0.1:$PORT/api"
+code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+
+[ "$(code -X POST "$API/setup" -d '{"name":"Martin","email":"martin@example.org","password":"start-passwort-1"}')" = 201 ] || { echo "setup failed"; exit 1; }
+[ "$(code -X POST "$API/login" -c "$JAR" -d '{"email":"martin@example.org","password":"start-passwort-1"}')" = 200 ] || { echo "login failed"; exit 1; }
+[ "$(code -b "$JAR" "$API/me")" = 200 ] || { echo "me failed"; exit 1; }
+[ "$(code -X POST "$API/users" -b "$JAR" -d '{"name":"Pe","email":"pe@example.org","password":"pe-passwort-123"}')" = 201 ] || { echo "user failed"; exit 1; }
+PEJAR=$(mktemp)
+[ "$(code -X POST "$API/login" -c "$PEJAR" -d '{"email":"pe@example.org","password":"pe-passwort-123"}')" = 200 ] || { echo "pe login failed"; exit 1; }
+[ "$(code -X POST "$API/projects" -b "$JAR" -d '{"title":"Haushalt"}')" = 201 ] || { echo "project failed"; exit 1; }
+[ "$(code -X POST "$API/tasks" -b "$JAR" -d '{"project_id":1,"title":"Testaufgabe","assignee_id":2}')" = 201 ] || { echo "task failed"; exit 1; }
+[ "$(code -X POST "$API/tasks/1/start" -b "$JAR")" = 200 ] || { echo "start failed"; exit 1; }
+[ "$(code -X POST "$API/tasks/1/finish" -b "$JAR")" = 200 ] || { echo "finish failed"; exit 1; }
+[ "$(code -X POST "$API/tasks/1/finish" -b "$PEJAR")" = 200 ] || { echo "second finish failed"; exit 1; }
+state=$(curl -fsS -b "$JAR" "$API/tasks/1" | sed -n 's/.*"state":"\([^"]*\)".*/\1/p')
+[ "$state" = accepted ] || { echo "state=$state, want accepted"; exit 1; }
+[ "$(code "$API/tasks/1")" = 401 ] || { echo "unauthenticated request was not 401"; exit 1; }
+
+echo "kunjad live battery ok"
