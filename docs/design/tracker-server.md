@@ -157,11 +157,16 @@ rule above: overdue, reminder reached, priority, due date, age.
   whose text is the project name and count, for example "Haushalt (5)".
   No nested buttons, no separate count element, no extra helper text; the
   label alone is enough because the UI is known to its daily user.
-  Every task is a list item whose title is a heading/link; action buttons
-  carry the task title in their accessible name (for example "Fertig:
-  <title>") so repeated "Fertig" buttons are distinguishable. Dynamic
-  changes are announced through one polite status region; native HTML
-  controls are used instead of custom ARIA widgets.
+  Every task row is exactly one focusable element in the accessibility tree:
+  one link or button whose accessible name is the task title plus only the
+  essential status words (for example "Überfällig: <title>" or "<title>,
+  wartet auf Pe"). No nested buttons, no separate title and action elements
+  in the row; this keeps linear navigation fast. Activating the row opens
+  the task action menu (Fertig, Bearbeiten, optional Löschen, Details). A
+  double click or double tap, or the menu entry "Details", opens the task
+  detail view; for screenreaders the "Details" menu entry is the reliable
+  path. Dynamic changes are announced through one polite status region;
+  native HTML controls are used instead of custom ARIA widgets.
 - Ergonomics and UX matter: comfortable touch targets, no hover-only
   controls, keyboard and screenreader operable, works without JavaScript if
   possible (server rendered), and no confirmation dialog for the common
@@ -215,10 +220,15 @@ Layout, top to bottom:
 2. Project navigation: "Alle" plus active projects, each with its active
    task count in the link text.
 3. Quick-add row: title field, optional priority selector, add button.
-4. The task list in the fixed sort order. Each task is one list item:
-   title (link to detail, heading level for rotor navigation), meta line
-   (assignees, due/reminder, priority, description marker, project in
-   "Alle"), and the finish button.
+4. The task list in the fixed sort order. Each task row is one element:
+   one link/button labelled with the title and only the essential status
+   words; the visual row may still show a quiet meta line (assignees,
+   due/reminder, priority when non-default, description marker, project in
+   "Alle") as presentation, but it adds no extra interactive elements.
+   Activating the row opens the action menu: Fertig, Bearbeiten, optional
+   Löschen, Details. The detail page holds description, priority, dates,
+   assignees, owner, notify flag, parent, comments and the full action set
+   (including assign and close).
 5. Nothing below the list except an optional short footer; no persistent
    overlays, no sticky bars that cover focus on small screens.
 
