@@ -145,9 +145,24 @@ rule above: overdue, reminder reached, priority, due date, age.
   title input and an optional priority selector (default Normal), so a task
   can be captured in one line without opening a form. Project defaults to
   the last used or the only active project; details can be added later.
-- Ergonomics and UX matter: large touch targets, no hover-only controls,
-  keyboard and screenreader operable, works without JavaScript if possible
-  (server rendered), and no confirmation dialog for the common finish action.
+- Visual direction: calm, uncluttered, zen. Generous whitespace, clear
+  hierarchy, subtle dividers and restrained colour. Normal-size readable
+  typography for a sighted viewer (Pe); no oversized text, no loud colours
+  and no accessibility gimmicks that fight the calm look.
+- Screenreader navigation (VoiceOver on iPhone, and desktop screenreaders):
+  semantic landmarks (header, nav, main), one h1, logical heading levels and
+  list markup, DOM order matching the visual order. Project tabs are plain
+  links in a labelled nav with aria-current, not a JavaScript tab widget.
+  Every task is a list item whose title is a heading/link; action buttons
+  carry the task title in their accessible name (for example "Fertig:
+  <title>") so repeated "Fertig" buttons are distinguishable. Dynamic
+  changes are announced through one polite status region; native HTML
+  controls are used instead of custom ARIA widgets.
+- Ergonomics and UX matter: comfortable touch targets, no hover-only
+  controls, keyboard and screenreader operable, works without JavaScript if
+  possible (server rendered), and no confirmation dialog for the common
+  finish action. The dashboard is server-rendered so tasks changed via CLI
+  or agent show up on reload; no client-side state that can go stale.
 
 ## Priorities
 
