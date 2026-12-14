@@ -137,6 +137,10 @@ rule above: overdue, reminder reached, priority, due date, age.
   user, without opening the task; the state updates in place. A task that
   still needs another assignee's sign-off stays visible as "fertig" until
   everyone approved, then leaves the dashboard.
+- Quick add: a single "add task" row directly on the dashboard, with the
+  title input and an optional priority selector (default Normal), so a task
+  can be captured in one line without opening a form. Project defaults to
+  the last used or the only active project; details can be added later.
 - Ergonomics and UX matter: large touch targets, no hover-only controls,
   keyboard and screenreader operable, works without JavaScript if possible
   (server rendered), and no confirmation dialog for the common finish action.
