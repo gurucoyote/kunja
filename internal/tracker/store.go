@@ -76,7 +76,6 @@ CREATE TABLE IF NOT EXISTS tasks (
 	description  TEXT NOT NULL DEFAULT '',
 	priority     INTEGER NOT NULL DEFAULT 2 CHECK (priority IN (1,2,3)),
 	owner_id     INTEGER NOT NULL REFERENCES users(id),
-	assignee_id  INTEGER REFERENCES users(id),
 	state        TEXT NOT NULL DEFAULT 'new'
 	             CHECK (state IN ('new','in_progress','done','accepted','discarded')),
 	due_date     TEXT NOT NULL DEFAULT '',
@@ -90,6 +89,14 @@ CREATE TABLE IF NOT EXISTS tasks (
 CREATE INDEX IF NOT EXISTS tasks_state_idx  ON tasks(state);
 CREATE INDEX IF NOT EXISTS tasks_parent_idx ON tasks(parent_id);
 CREATE INDEX IF NOT EXISTS tasks_project_idx ON tasks(project_id);
+
+CREATE TABLE IF NOT EXISTS task_assignees (
+	task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+	user_id INTEGER NOT NULL REFERENCES users(id),
+	PRIMARY KEY (task_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS task_assignees_user_idx ON task_assignees(user_id);
 
 CREATE TABLE IF NOT EXISTS approvals (
 	task_id    INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -111,8 +118,51 @@ CREATE INDEX IF NOT EXISTS events_task_idx ON events(task_id);
 `
 
 func migrate(db *sql.DB) error {
-	_, err := db.Exec(schema)
-	return err
+	if _, err := db.Exec(schema); err != nil {
+		return err
+	}
+	// Older databases stored a single assignee_id on tasks. Move it into
+	// task_assignees and drop the column.
+	rows, err := db.Query(`PRAGMA table_info(tasks)`)
+	if err != nil {
+		return err
+	}
+	hasAssigneeColumn := false
+	for rows.Next() {
+		var cid int
+		var name, typ string
+		var notNull int
+		var dflt sql.NullString
+		var pk int
+		if err := rows.Scan(&cid, &name, &typ, &notNull, &dflt, &pk); err != nil {
+			rows.Close()
+			return err
+		}
+		if name == "assignee_id" {
+			hasAssigneeColumn = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	if !hasAssigneeColumn {
+		return nil
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`INSERT OR IGNORE INTO task_assignees (task_id, user_id)
+		SELECT id, assignee_id FROM tasks WHERE assignee_id IS NOT NULL`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`ALTER TABLE tasks DROP COLUMN assignee_id`); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // dbtx is the subset of *sql.DB and *sql.Tx used by the helpers.
@@ -301,11 +351,12 @@ func projectExists(ctx context.Context, q dbtx, id int64) (bool, error) {
 // ---------------------------------------------------------------- tasks ---
 
 const taskColumns = `id, project_id, parent_id, title, description, priority,
-	owner_id, assignee_id, state, due_date, remind_at, started_at, discarded_at,
+	owner_id, state, due_date, remind_at, started_at, discarded_at,
 	created_at, updated_at`
 
 // TaskPatch carries the fields a client may change. A nil pointer means "leave
-// alone"; an empty string clears a date; zero clears parent or assignee.
+// alone"; an empty string clears a date; zero clears parent; an empty
+// AssigneeIDs slice clears all assignees.
 type TaskPatch struct {
 	Title       *string
 	Description *string
@@ -315,7 +366,7 @@ type TaskPatch struct {
 	ProjectID   *int64
 	ParentID    *int64
 	OwnerID     *int64
-	AssigneeID  *int64
+	AssigneeIDs *[]int64
 }
 
 // CreateTask validates and inserts a task. State starts as new.
@@ -346,8 +397,9 @@ func (s *Store) CreateTask(ctx context.Context, t Task) (Task, error) {
 	if _, err := getUser(ctx, s.db, t.OwnerID); err != nil {
 		return Task{}, err
 	}
-	if t.AssigneeID != nil {
-		if _, err := getUser(ctx, s.db, *t.AssigneeID); err != nil {
+	t.AssigneeIDs = RequiredApprovers(t.AssigneeIDs)
+	for _, id := range t.AssigneeIDs {
+		if _, err := getUser(ctx, s.db, id); err != nil {
 			return Task{}, err
 		}
 	}
@@ -362,23 +414,46 @@ func (s *Store) CreateTask(ctx context.Context, t Task) (Task, error) {
 	}
 
 	stamp := now()
-	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO tasks (project_id, parent_id, title, description, priority,
-			owner_id, assignee_id, state, due_date, remind_at, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?)`,
-		t.ProjectID, t.ParentID, t.Title, t.Description, t.Priority,
-		t.OwnerID, t.AssigneeID, due, remind, stamp, stamp)
-	if err != nil {
-		return Task{}, err
+	var out Task
+	err = s.withTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx,
+			`INSERT INTO tasks (project_id, parent_id, title, description, priority,
+				owner_id, state, due_date, remind_at, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?)`,
+			t.ProjectID, t.ParentID, t.Title, t.Description, t.Priority,
+			t.OwnerID, due, remind, stamp, stamp)
+		if err != nil {
+			return err
+		}
+		id, err := res.LastInsertId()
+		if err != nil {
+			return err
+		}
+		if err := saveAssignees(ctx, tx, id, t.AssigneeIDs); err != nil {
+			return err
+		}
+		if err := addEvent(ctx, tx, id, t.OwnerID, "created", ""); err != nil {
+			return err
+		}
+		out, err = loadTask(ctx, tx, id)
+		return err
+	})
+	return out, err
+}
+
+// saveAssignees replaces the assignee set of a task.
+func saveAssignees(ctx context.Context, q dbtx, taskID int64, ids []int64) error {
+	if _, err := q.ExecContext(ctx, `DELETE FROM task_assignees WHERE task_id = ?`, taskID); err != nil {
+		return err
 	}
-	id, err := res.LastInsertId()
-	if err != nil {
-		return Task{}, err
+	for _, id := range ids {
+		if _, err := q.ExecContext(ctx,
+			`INSERT OR IGNORE INTO task_assignees (task_id, user_id) VALUES (?, ?)`,
+			taskID, id); err != nil {
+			return err
+		}
 	}
-	if err := addEvent(ctx, s.db, id, t.OwnerID, "created", ""); err != nil {
-		return Task{}, err
-	}
-	return s.GetTask(ctx, id)
+	return nil
 }
 
 // GetTask loads one task with its approvals.
@@ -396,6 +471,10 @@ func loadTask(ctx context.Context, q dbtx, id int64) (Task, error) {
 	if err != nil {
 		return Task{}, err
 	}
+	t.AssigneeIDs, err = loadAssignees(ctx, q, id)
+	if err != nil {
+		return Task{}, err
+	}
 	return t, nil
 }
 
@@ -405,9 +484,9 @@ type scanner interface {
 
 func scanTask(row scanner) (Task, error) {
 	var t Task
-	var parent, assignee sql.NullInt64
+	var parent sql.NullInt64
 	err := row.Scan(&t.ID, &t.ProjectID, &parent, &t.Title, &t.Description,
-		&t.Priority, &t.OwnerID, &assignee, &t.State, &t.DueDate, &t.RemindAt,
+		&t.Priority, &t.OwnerID, &t.State, &t.DueDate, &t.RemindAt,
 		&t.StartedAt, &t.DiscardedAt, &t.CreatedAt, &t.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Task{}, ErrNotFound
@@ -418,10 +497,25 @@ func scanTask(row scanner) (Task, error) {
 	if parent.Valid {
 		t.ParentID = &parent.Int64
 	}
-	if assignee.Valid {
-		t.AssigneeID = &assignee.Int64
-	}
 	return t, nil
+}
+
+func loadAssignees(ctx context.Context, q dbtx, taskID int64) ([]int64, error) {
+	rows, err := q.QueryContext(ctx,
+		`SELECT user_id FROM task_assignees WHERE task_id = ? ORDER BY user_id`, taskID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
 }
 
 func loadApprovals(ctx context.Context, q dbtx, taskID int64) ([]Approval, error) {
@@ -467,7 +561,7 @@ func (s *Store) ListTasks(ctx context.Context, f Filter) ([]Task, error) {
 	case "all":
 	case "mine":
 		where = append(where, `state IN ('new','in_progress','done')`)
-		where = append(where, `(owner_id = ? OR assignee_id = ?)`)
+		where = append(where, `(owner_id = ? OR id IN (SELECT task_id FROM task_assignees WHERE user_id = ?))`)
 		args = append(args, f.UserID, f.UserID)
 	case "today":
 		where = append(where, `state IN ('new','in_progress','done')`)
@@ -520,6 +614,10 @@ func (s *Store) ListTasks(ctx context.Context, f Filter) ([]Task, error) {
 		if err != nil {
 			return nil, err
 		}
+		out[i].AssigneeIDs, err = loadAssignees(ctx, s.db, out[i].ID)
+		if err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }
@@ -550,6 +648,10 @@ func (s *Store) DeleteTask(ctx context.Context, id int64) error {
 		return err
 	}
 	_, err = s.db.ExecContext(ctx, `DELETE FROM approvals WHERE task_id = ?`, id)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, `DELETE FROM task_assignees WHERE task_id = ?`, id)
 	if err != nil {
 		return err
 	}

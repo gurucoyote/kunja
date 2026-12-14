@@ -38,7 +38,7 @@ func TestCreateAndStart(t *testing.T) {
 
 	task, err := s.CreateTask(ctx, Task{
 		ProjectID: project, Title: "Müll rausbringen",
-		OwnerID: martin, AssigneeID: &pe, DueDate: "2026-12-15",
+		OwnerID: martin, AssigneeIDs: []int64{pe}, DueDate: "2026-12-15",
 	})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
@@ -66,7 +66,7 @@ func TestFinishNeedsBothApprovals(t *testing.T) {
 	s, martin, pe, project := newStore(t)
 	ctx := context.Background()
 
-	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Wasserfilter", OwnerID: martin, AssigneeID: &pe})
+	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Wasserfilter", OwnerID: martin, AssigneeIDs: []int64{martin, pe}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestFinishTwiceBySameUser(t *testing.T) {
 	s, martin, pe, project := newStore(t)
 	ctx := context.Background()
 
-	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Regal", OwnerID: martin, AssigneeID: &pe})
+	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Regal", OwnerID: martin, AssigneeIDs: []int64{martin, pe}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestFinishByStranger(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Fremd", OwnerID: martin, AssigneeID: &pe})
+	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Fremd", OwnerID: martin, AssigneeIDs: []int64{pe}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func TestFinishByStranger(t *testing.T) {
 func TestRejectClearsApprovals(t *testing.T) {
 	s, martin, pe, project := newStore(t)
 	ctx := context.Background()
-	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Steuer", OwnerID: martin, AssigneeID: &pe})
+	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Steuer", OwnerID: martin, AssigneeIDs: []int64{pe}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestRejectClearsApprovals(t *testing.T) {
 func TestReopenFromAccepted(t *testing.T) {
 	s, martin, pe, project := newStore(t)
 	ctx := context.Background()
-	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Keller", OwnerID: martin, AssigneeID: &pe})
+	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Keller", OwnerID: martin, AssigneeIDs: []int64{martin, pe}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +198,7 @@ func TestReopenFromAccepted(t *testing.T) {
 func TestDiscard(t *testing.T) {
 	s, martin, pe, project := newStore(t)
 	ctx := context.Background()
-	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Alt", OwnerID: martin, AssigneeID: &pe})
+	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Alt", OwnerID: martin, AssigneeIDs: []int64{pe}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +223,7 @@ func TestDiscard(t *testing.T) {
 func TestEditAcceptedReturnsToWork(t *testing.T) {
 	s, martin, pe, project := newStore(t)
 	ctx := context.Background()
-	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Dach", OwnerID: martin, AssigneeID: &pe})
+	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Dach", OwnerID: martin, AssigneeIDs: []int64{martin, pe}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +248,7 @@ func TestEditAcceptedReturnsToWork(t *testing.T) {
 func TestUpdateWithoutChangeKeepsApprovals(t *testing.T) {
 	s, martin, pe, project := newStore(t)
 	ctx := context.Background()
-	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Same", OwnerID: martin, AssigneeID: &pe})
+	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Same", OwnerID: martin, AssigneeIDs: []int64{martin, pe}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,11 +267,11 @@ func TestUpdateWithoutChangeKeepsApprovals(t *testing.T) {
 func TestParentBlocksAcceptance(t *testing.T) {
 	s, martin, pe, project := newStore(t)
 	ctx := context.Background()
-	parent, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Umzug", OwnerID: martin, AssigneeID: &pe})
+	parent, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Umzug", OwnerID: martin, AssigneeIDs: []int64{martin, pe}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	child, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Kisten", OwnerID: martin, AssigneeID: &pe, ParentID: &parent.ID})
+	child, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Kisten", OwnerID: martin, AssigneeIDs: []int64{martin, pe}, ParentID: &parent.ID})
 	if err != nil {
 		t.Fatalf("CreateTask child: %v", err)
 	}
@@ -301,7 +301,7 @@ func TestListOrdering(t *testing.T) {
 	create := func(title, due, remind string, prio int) {
 		t.Helper()
 		if _, err := s.CreateTask(ctx, Task{
-			ProjectID: project, Title: title, OwnerID: martin, AssigneeID: &pe,
+			ProjectID: project, Title: title, OwnerID: martin, AssigneeIDs: []int64{pe},
 			DueDate: due, RemindAt: remind, Priority: prio,
 		}); err != nil {
 			t.Fatal(err)
@@ -331,7 +331,7 @@ func TestListOrdering(t *testing.T) {
 func TestPriorityValidation(t *testing.T) {
 	s, martin, pe, project := newStore(t)
 	ctx := context.Background()
-	if _, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "x", OwnerID: martin, AssigneeID: &pe, Priority: 5}); !errors.Is(err, ErrInvalid) {
+	if _, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "x", OwnerID: martin, AssigneeIDs: []int64{pe}, Priority: 5}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("priority 5 err=%v, want ErrInvalid", err)
 	}
 }
@@ -339,11 +339,11 @@ func TestPriorityValidation(t *testing.T) {
 func TestCyclicParentRejected(t *testing.T) {
 	s, martin, pe, project := newStore(t)
 	ctx := context.Background()
-	a, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "A", OwnerID: martin, AssigneeID: &pe})
+	a, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "A", OwnerID: martin, AssigneeIDs: []int64{pe}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "B", OwnerID: martin, AssigneeID: &pe, ParentID: &a.ID})
+	b, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "B", OwnerID: martin, AssigneeIDs: []int64{pe}, ParentID: &a.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

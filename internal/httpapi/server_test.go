@@ -195,13 +195,14 @@ func TestTaskLifecycleOverHTTP(t *testing.T) {
 
 	pe := c.createUser("Pe", "pe@example.org", "pe-passwort-123", false)
 	peID := id(pe["id"])
+	martinID := id(c.user["id"])
 
 	project := c.do(http.MethodPost, "/api/projects", map[string]any{"title": "Haushalt"}, http.StatusCreated)
 	projectID := id(project["id"])
 
 	task := c.do(http.MethodPost, "/api/tasks", map[string]any{
 		"project_id": projectID, "title": "Müll rausbringen",
-		"due": "2026-12-15", "priority": 1, "assignee_id": peID,
+		"due": "2026-12-15", "priority": 1, "assignee_ids": []any{martinID, peID},
 	}, http.StatusCreated)
 	if task["state"] != "new" {
 		t.Fatalf("new task state = %v", task["state"])
@@ -265,15 +266,16 @@ func TestRejectNeedsReasonAndChildBlock(t *testing.T) {
 
 	pe := c.createUser("Pe", "pe@example.org", "pe-passwort-123", false)
 	peID := id(pe["id"])
+	martinID := id(c.user["id"])
 	project := c.do(http.MethodPost, "/api/projects", map[string]any{"title": "Umzug"}, http.StatusCreated)
 	projectID := id(project["id"])
 
 	parent := c.do(http.MethodPost, "/api/tasks", map[string]any{
-		"project_id": projectID, "title": "Umzug", "assignee_id": peID,
+		"project_id": projectID, "title": "Umzug", "assignee_ids": []any{martinID, peID},
 	}, http.StatusCreated)
 	parentID := id(parent["id"])
 	c.do(http.MethodPost, "/api/tasks", map[string]any{
-		"project_id": projectID, "title": "Kisten", "parent_id": parentID, "assignee_id": peID,
+		"project_id": projectID, "title": "Kisten", "parent_id": parentID, "assignee_ids": []any{martinID, peID},
 	}, http.StatusCreated)
 
 	c.do(http.MethodPost, "/api/tasks/"+itoa(parentID)+"/finish", nil, http.StatusOK)

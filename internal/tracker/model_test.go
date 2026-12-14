@@ -12,35 +12,41 @@ func TestDeriveState(t *testing.T) {
 	}{
 		{
 			name: "fresh task is new",
-			task: Task{OwnerID: 1, AssigneeID: &pe},
+			task: Task{OwnerID: 1, AssigneeIDs: []int64{pe}},
 			want: StateNew,
 		},
 		{
 			name: "started task is in progress",
-			task: Task{OwnerID: 1, AssigneeID: &pe, StartedAt: "2026-12-14T10:00:00Z"},
+			task: Task{OwnerID: 1, AssigneeIDs: []int64{pe}, StartedAt: "2026-12-14T10:00:00Z"},
 			want: StateInProgress,
 		},
 		{
 			name:      "one approval means done, not accepted",
-			task:      Task{OwnerID: 1, AssigneeID: &pe, StartedAt: "x"},
+			task:      Task{OwnerID: 1, AssigneeIDs: []int64{1, 2}, StartedAt: "x"},
 			approvals: []Approval{{TaskID: 1, UserID: 1}},
 			want:      StateDone,
 		},
 		{
 			name:      "both approvals mean accepted",
-			task:      Task{OwnerID: 1, AssigneeID: &pe, StartedAt: "x"},
+			task:      Task{OwnerID: 1, AssigneeIDs: []int64{1, 2}, StartedAt: "x"},
 			approvals: []Approval{{TaskID: 1, UserID: 1}, {TaskID: 1, UserID: 2}},
 			want:      StateAccepted,
 		},
 		{
 			name:      "same person needs one approval only",
-			task:      Task{OwnerID: 1, AssigneeID: func() *int64 { v := int64(1); return &v }()},
+			task:      Task{OwnerID: 1, AssigneeIDs: []int64{1}},
 			approvals: []Approval{{TaskID: 1, UserID: 1}},
 			want:      StateAccepted,
 		},
 		{
+			name:      "one of three assignees is still done",
+			task:      Task{OwnerID: 1, AssigneeIDs: []int64{1, 2, 3}, StartedAt: "x"},
+			approvals: []Approval{{TaskID: 1, UserID: 1}, {TaskID: 1, UserID: 2}},
+			want:      StateDone,
+		},
+		{
 			name:      "approval of a foreign user does not count",
-			task:      Task{OwnerID: 1, AssigneeID: &pe},
+			task:      Task{OwnerID: 1, AssigneeIDs: []int64{pe}},
 			approvals: []Approval{{TaskID: 1, UserID: 3}},
 			want:      StateNew,
 		},
@@ -52,7 +58,7 @@ func TestDeriveState(t *testing.T) {
 		},
 		{
 			name:      "discarded wins over approvals",
-			task:      Task{OwnerID: 1, AssigneeID: &pe, DiscardedAt: "x"},
+			task:      Task{OwnerID: 1, AssigneeIDs: []int64{1, 2}, DiscardedAt: "x"},
 			approvals: []Approval{{TaskID: 1, UserID: 1}, {TaskID: 1, UserID: 2}},
 			want:      StateDiscarded,
 		},

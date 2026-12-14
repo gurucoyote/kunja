@@ -36,12 +36,19 @@ an unauthenticated request.
 
 - PATCH never moves state. Transitions go through `start`, `finish`, `reject`,
   `reopen`, `discard`.
-- Owner and assignee are the approver set. A task with no assignee cannot be
-  finished; a stranger cannot approve.
-- Editing a finished or accepted task withdraws approvals and puts it back to
-  work. Parent acceptance waits for all children to be closed.
+- Every assignee of a task must sign off before it is accepted. A task with
+  one assignee (own todo list) closes with one approval; a task with several
+  assignees needs all of them. Owner is organizational and not an approver
+  unless also assigned. No assignee: finish is rejected; a non-assignee
+  cannot approve.
+- Editing content of a finished or accepted task withdraws all approvals and
+  puts it back to work. Changing owner touches no approvals. Changing the
+  assignee list keeps approvals of remaining assignees and drops removed ones.
+  Parent acceptance waits for all children to be closed.
 - Passwords: PBKDF2-HMAC-SHA256 with random salt and parameters in the stored
   hash. Session and API tokens are stored only as SHA-256 hashes.
+- Assignees live in `task_assignees` (many per task); old databases with
+  `tasks.assignee_id` are migrated on Open.
 - Error messages and everything on stdout/stderr are English.
 - Dates are `YYYY-MM-DD`; timestamps are RFC3339.
 - Never hardcode the old Vikunja base URL; configuration comes from flags,

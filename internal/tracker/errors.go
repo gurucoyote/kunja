@@ -7,11 +7,11 @@ var (
 	ErrNotFound = errors.New("not found")
 	// ErrInvalid marks input that fails validation.
 	ErrInvalid = errors.New("invalid input")
-	// ErrNoAssignee is returned when a task without assignee is finished.
+	// ErrNoAssignee is returned when a task without assignees is finished.
 	ErrNoAssignee = errors.New("task has no assignee")
-	// ErrNotApprover is returned when a user outside the owner/assignee pair
-	// tries to finish or reject a task.
-	ErrNotApprover = errors.New("only owner and assignee may finish a task")
+	// ErrNotApprover is returned when a user who is not an assignee tries to
+	// finish or reject a task.
+	ErrNotApprover = errors.New("only assignees may finish a task")
 	// ErrReasonRequired is returned for reject and discard without a reason.
 	ErrReasonRequired = errors.New("a reason is required")
 	// ErrOpenSubtasks is returned when a parent would be accepted while a

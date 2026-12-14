@@ -7,20 +7,20 @@ import (
 )
 
 func TestRequiredApprovers(t *testing.T) {
-	pe := int64(2)
 	tests := []struct {
-		name     string
-		owner    int64
-		assignee *int64
-		want     []int64
+		name      string
+		assignees []int64
+		want      []int64
 	}{
-		{"different people", 1, &pe, []int64{1, 2}},
-		{"same person counted once", 1, func() *int64 { v := int64(1); return &v }(), []int64{1}},
-		{"no assignee leaves owner", 1, nil, []int64{1}},
+		{"two assignees", []int64{1, 2}, []int64{1, 2}},
+		{"same person counted once", []int64{1, 1}, []int64{1}},
+		{"duplicates and order normalized", []int64{2, 1, 2}, []int64{1, 2}},
+		{"no assignee is empty", nil, []int64{}},
+		{"zero is ignored", []int64{0, 2}, []int64{2}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := RequiredApprovers(tc.owner, tc.assignee)
+			got := RequiredApprovers(tc.assignees)
 			if len(got) != len(tc.want) {
 				t.Fatalf("RequiredApprovers = %v, want %v", got, tc.want)
 			}
@@ -34,8 +34,7 @@ func TestRequiredApprovers(t *testing.T) {
 }
 
 func TestCountedApproversIgnoresFormerMembers(t *testing.T) {
-	pe := int64(2)
-	task := Task{OwnerID: 1, AssigneeID: &pe}
+	task := Task{OwnerID: 1, AssigneeIDs: []int64{1, 2}}
 	got := CountedApprovers(task, []Approval{
 		{TaskID: 1, UserID: 1},
 		{TaskID: 1, UserID: 3},
@@ -73,14 +72,14 @@ func TestListTaskViews(t *testing.T) {
 	}
 
 	mine, err := s.CreateTask(ctx, Task{
-		ProjectID: project, Title: "meins", OwnerID: martin, AssigneeID: &pe,
+		ProjectID: project, Title: "meins", OwnerID: martin, AssigneeIDs: []int64{pe},
 		DueDate: "2026-12-10",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	foreign, err := s.CreateTask(ctx, Task{
-		ProjectID: project, Title: "fremd", OwnerID: stranger, AssigneeID: &stranger,
+		ProjectID: project, Title: "fremd", OwnerID: stranger, AssigneeIDs: []int64{stranger},
 		RemindAt: "2026-12-14",
 	})
 	if err != nil {
@@ -138,12 +137,12 @@ func TestListTaskViews(t *testing.T) {
 func TestDeleteTaskCascadesToChildren(t *testing.T) {
 	s, martin, pe, project := newStore(t)
 	ctx := context.Background()
-	parent, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "P", OwnerID: martin, AssigneeID: &pe})
+	parent, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "P", OwnerID: martin, AssigneeIDs: []int64{pe}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	child, err := s.CreateTask(ctx, Task{
-		ProjectID: project, Title: "C", OwnerID: martin, AssigneeID: &pe, ParentID: &parent.ID,
+		ProjectID: project, Title: "C", OwnerID: martin, AssigneeIDs: []int64{pe}, ParentID: &parent.ID,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -159,7 +158,7 @@ func TestDeleteTaskCascadesToChildren(t *testing.T) {
 func TestReopenDiscardedClearsDiscardedAt(t *testing.T) {
 	s, martin, pe, project := newStore(t)
 	ctx := context.Background()
-	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Alt", OwnerID: martin, AssigneeID: &pe})
+	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Alt", OwnerID: martin, AssigneeIDs: []int64{pe}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +177,7 @@ func TestReopenDiscardedClearsDiscardedAt(t *testing.T) {
 func TestDiscardAcceptedForbidden(t *testing.T) {
 	s, martin, pe, project := newStore(t)
 	ctx := context.Background()
-	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Fertig", OwnerID: martin, AssigneeID: &pe})
+	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Fertig", OwnerID: martin, AssigneeIDs: []int64{martin, pe}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +195,7 @@ func TestDiscardAcceptedForbidden(t *testing.T) {
 func TestCommentsAndEvents(t *testing.T) {
 	s, martin, pe, project := newStore(t)
 	ctx := context.Background()
-	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Notiz", OwnerID: martin, AssigneeID: &pe})
+	task, err := s.CreateTask(ctx, Task{ProjectID: project, Title: "Notiz", OwnerID: martin, AssigneeIDs: []int64{pe}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,5 +236,112 @@ func TestListProjectsHidesArchived(t *testing.T) {
 	}
 	if len(all) != 1 || !all[0].Archived {
 		t.Fatalf("all projects = %+v, want the archived one", all)
+	}
+}
+
+func TestSingleAssigneeClosesAlone(t *testing.T) {
+	s, martin, _, project := newStore(t)
+	ctx := context.Background()
+	task, err := s.CreateTask(ctx, Task{
+		ProjectID: project, Title: "Eigene Todo", OwnerID: martin, AssigneeIDs: []int64{martin},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := s.Finish(ctx, task.ID, martin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.State != StateAccepted {
+		t.Fatalf("single assignee finish = %s, want accepted", after.State)
+	}
+}
+
+func TestOwnerIsNotApproverUnlessAssigned(t *testing.T) {
+	s, martin, pe, project := newStore(t)
+	ctx := context.Background()
+	task, err := s.CreateTask(ctx, Task{
+		ProjectID: project, Title: "Nur Pe", OwnerID: martin, AssigneeIDs: []int64{pe},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Finish(ctx, task.ID, martin); !errors.Is(err, ErrNotApprover) {
+		t.Fatalf("owner who is not assignee err=%v, want ErrNotApprover", err)
+	}
+	after, err := s.Finish(ctx, task.ID, pe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.State != StateAccepted {
+		t.Fatalf("after assignee finish = %s, want accepted", after.State)
+	}
+}
+
+func TestAssigneeChangeKeepsRemainingApprovals(t *testing.T) {
+	s, martin, pe, project := newStore(t)
+	ctx := context.Background()
+	stranger, err := s.CreateUser(ctx, "Fremd", "fremd@example.org", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := s.CreateTask(ctx, Task{
+		ProjectID: project, Title: "Wechsel", OwnerID: martin, AssigneeIDs: []int64{martin, pe},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Finish(ctx, task.ID, martin); err != nil {
+		t.Fatal(err)
+	}
+	// Remove Pe before Pe approved: Martin's sign-off alone now accepts it.
+	one, err := s.UpdateTask(ctx, task.ID, TaskPatch{AssigneeIDs: &[]int64{martin}}, martin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if one.State != StateAccepted {
+		t.Fatalf("after removing unapproved assignee = %s, want accepted", one.State)
+	}
+	// Add a stranger: Martin's sign-off stays, stranger must still sign off.
+	added, err := s.UpdateTask(ctx, task.ID, TaskPatch{AssigneeIDs: &[]int64{martin, stranger}}, martin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if added.State != StateDone {
+		t.Fatalf("after adding assignee = %s, want done", added.State)
+	}
+	if got := CountedApprovers(added, added.Approvals); len(got) != 1 || got[0] != martin {
+		t.Fatalf("counted approvals = %v, want [%d]", got, martin)
+	}
+	final, err := s.Finish(ctx, task.ID, stranger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if final.State != StateAccepted {
+		t.Fatalf("after new assignee finishes = %s, want accepted", final.State)
+	}
+}
+
+func TestOwnerChangeDoesNotWithdrawApprovals(t *testing.T) {
+	s, martin, pe, project := newStore(t)
+	ctx := context.Background()
+	task, err := s.CreateTask(ctx, Task{
+		ProjectID: project, Title: "Owner", OwnerID: martin, AssigneeIDs: []int64{martin, pe},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Finish(ctx, task.ID, martin); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Finish(ctx, task.ID, pe); err != nil {
+		t.Fatal(err)
+	}
+	edited, err := s.UpdateTask(ctx, task.ID, TaskPatch{OwnerID: &pe}, martin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if edited.State != StateAccepted || len(edited.Approvals) != 2 {
+		t.Fatalf("after owner change state=%s approvals=%d, want accepted with 2", edited.State, len(edited.Approvals))
 	}
 }

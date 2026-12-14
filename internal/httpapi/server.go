@@ -373,7 +373,7 @@ type taskJSON struct {
 	Description     string  `json:"description"`
 	Priority        int     `json:"priority"`
 	OwnerID         int64   `json:"owner_id"`
-	AssigneeID      *int64  `json:"assignee_id"`
+	AssigneeIDs     []int64 `json:"assignee_ids"`
 	State           string  `json:"state"`
 	Due             string  `json:"due"`
 	Remind          string  `json:"remind"`
@@ -393,12 +393,19 @@ func toJSON(t tracker.Task) taskJSON {
 	return taskJSON{
 		ID: t.ID, ProjectID: t.ProjectID, ParentID: t.ParentID, Title: t.Title,
 		Description: t.Description, Priority: t.Priority, OwnerID: t.OwnerID,
-		AssigneeID: t.AssigneeID, State: string(t.State), Due: t.DueDate,
+		AssigneeIDs: assigneesOrEmpty(t.AssigneeIDs), State: string(t.State), Due: t.DueDate,
 		Remind: t.RemindAt, StartedAt: t.StartedAt, DiscardedAt: t.DiscardedAt,
 		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
 		ApprovedBy:      approved,
-		ApprovalsNeeded: tracker.RequiredApprovers(t.OwnerID, t.AssigneeID),
+		ApprovalsNeeded: tracker.RequiredApprovers(t.AssigneeIDs),
 	}
+}
+
+func assigneesOrEmpty(ids []int64) []int64 {
+	if ids == nil {
+		return []int64{}
+	}
+	return ids
 }
 
 func toJSONList(tasks []tracker.Task) []taskJSON {
@@ -442,15 +449,15 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request, user tr
 
 func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request, user tracker.User) {
 	var req struct {
-		ProjectID   int64  `json:"project_id"`
-		Title       string `json:"title"`
-		Description string `json:"description"`
-		Priority    int    `json:"priority"`
-		Due         string `json:"due"`
-		Remind      string `json:"remind"`
-		OwnerID     *int64 `json:"owner_id"`
-		AssigneeID  *int64 `json:"assignee_id"`
-		ParentID    *int64 `json:"parent_id"`
+		ProjectID   int64    `json:"project_id"`
+		Title       string   `json:"title"`
+		Description string   `json:"description"`
+		Priority    int      `json:"priority"`
+		Due         string   `json:"due"`
+		Remind      string   `json:"remind"`
+		OwnerID     *int64   `json:"owner_id"`
+		AssigneeIDs *[]int64 `json:"assignee_ids"`
+		ParentID    *int64   `json:"parent_id"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
 		writeError(w, err)
@@ -460,18 +467,14 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request, user t
 	if req.OwnerID != nil {
 		owner = *req.OwnerID
 	}
-	assignee := req.AssigneeID
-	if assignee == nil {
-		// Default: the creator does the work, so a task can always be closed.
-		assignee = &user.ID
-	}
-	if *assignee == 0 {
-		assignee = nil
+	assignees := []int64{user.ID}
+	if req.AssigneeIDs != nil {
+		assignees = *req.AssigneeIDs
 	}
 	task, err := s.Store.CreateTask(r.Context(), tracker.Task{
 		ProjectID: req.ProjectID, Title: req.Title, Description: req.Description,
 		Priority: req.Priority, DueDate: req.Due, RemindAt: req.Remind,
-		OwnerID: owner, AssigneeID: assignee, ParentID: req.ParentID,
+		OwnerID: owner, AssigneeIDs: assignees, ParentID: req.ParentID,
 	})
 	if err != nil {
 		writeError(w, err)
@@ -501,15 +504,15 @@ func (s *Server) handlePatchTask(w http.ResponseWriter, r *http.Request, user tr
 		return
 	}
 	var req struct {
-		Title       *string `json:"title"`
-		Description *string `json:"description"`
-		Priority    *int    `json:"priority"`
-		Due         *string `json:"due"`
-		Remind      *string `json:"remind"`
-		ProjectID   *int64  `json:"project_id"`
-		ParentID    *int64  `json:"parent_id"`
-		OwnerID     *int64  `json:"owner_id"`
-		AssigneeID  *int64  `json:"assignee_id"`
+		Title       *string  `json:"title"`
+		Description *string  `json:"description"`
+		Priority    *int     `json:"priority"`
+		Due         *string  `json:"due"`
+		Remind      *string  `json:"remind"`
+		ProjectID   *int64   `json:"project_id"`
+		ParentID    *int64   `json:"parent_id"`
+		OwnerID     *int64   `json:"owner_id"`
+		AssigneeIDs *[]int64 `json:"assignee_ids"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
 		writeError(w, err)
@@ -518,7 +521,7 @@ func (s *Server) handlePatchTask(w http.ResponseWriter, r *http.Request, user tr
 	task, err := s.Store.UpdateTask(r.Context(), id, tracker.TaskPatch{
 		Title: req.Title, Description: req.Description, Priority: req.Priority,
 		DueDate: req.Due, RemindAt: req.Remind, ProjectID: req.ProjectID,
-		ParentID: req.ParentID, OwnerID: req.OwnerID, AssigneeID: req.AssigneeID,
+		ParentID: req.ParentID, OwnerID: req.OwnerID, AssigneeIDs: req.AssigneeIDs,
 	}, user.ID)
 	if err != nil {
 		writeError(w, err)

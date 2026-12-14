@@ -15,7 +15,7 @@ In scope:
 - users (two initially), shared workspace
 - projects (flat list, archive flag)
 - tasks with title, description, priority, due date, reminder date
-- owner and assignee per task
+- owner (organizational) and one or more assignees per task
 - subtasks by parent_id (one level shown in the UI, storage is a tree)
 - states: neu, in Arbeit, fertig, abgenommen, verworfen
 - comments/event history per task
@@ -26,12 +26,17 @@ per-project permission levels, labels (maybe later), mail notifications.
 
 ## Roles
 
-Every task has exactly one owner and one assignee. Their meaning:
+Every task has exactly one owner and zero or more assignees.
 
-- owner: who wants the task done (created it or is responsible for it)
-- assignee: who does the work
+- owner: who wants the task done (created it or is responsible for it). This
+  is organizational and carries no sign-off.
+- assignees: the people who do the work and the ones who must sign it off.
+  There may be one (for example Martin's own todo list) or several (for
+  example Martin and Pe).
 
 Both are named in the list, so nobody has to open the task to see who is up.
+Creating a task does not make the creator an approver unless the creator is
+also in the assignee list.
 
 ## States
 
@@ -40,42 +45,44 @@ Both are named in the list, so nobody has to open the task to see who is up.
 
 - neu: created, nobody started.
 - in Arbeit: started (started_at set), no approval yet.
-- fertig: at least one of owner/assignee declared "I am done", not both.
-- abgenommen: both declared done. This is the closed state.
+- fertig: at least one assignee declared "I am done", not all of them.
+- abgenommen: all assignees declared done. This is the closed state.
 - verworfen: cancelled with a reason, from any state except abgenommen.
 
 The state is computed, never set directly. A task is accepted when the set of
-distinct approvers {owner_id, assignee_id} has approved it completely:
+distinct assignees has approved it completely:
 
-- different people: two approvals needed
-- same person (owner == assignee): one approval is enough, otherwise the task
-  could never close
+- one assignee: one approval is enough (own todo list closes alone)
+- several assignees: every assignee must approve; all of them are required,
+  regardless of who created the task or who the owner is
 - no assignee: the task cannot be accepted; the API rejects finish/reject with
   an error and the web UI requires an assignee at creation
 
-Acceptance is not a separate review step. It is the result of both sides
-reporting done. "Abgenommen" means "both have seen it and are satisfied", not
-"someone else did the work".
+Acceptance is not a separate review step. It is the result of all assignees
+reporting done. "Abgenommen" means "everyone assigned has seen it and is
+satisfied", not "someone else did the work".
 
 ## Transitions
 
 | action   | allowed from        | effect                                            |
 |----------|---------------------|---------------------------------------------------|
 | start    | neu                 | started_at = now                                  |
-| finish   | neu, in Arbeit, fertig | approve as current user; state recomputes      |
+| finish   | neu, in Arbeit, fertig | approve as current user (must be assignee); state recomputes |
 | reject   | fertig, abgenommen  | deletes all approvals, back to in Arbeit, reason required |
 | reopen   | fertig, abgenommen, verworfen | deletes all approvals, back to in Arbeit |
 | discard  | neu, in Arbeit, fertig | discarded_at = now, reason required            |
 
 Content changes (title, description, due date, reminder, priority, parent,
-project, owner, assignee) on a task in fertig or abgenommen delete all
-approvals and return it to in Arbeit. A task that was changed after approval
-must not stay accepted.
+project) on a task in fertig or abgenommen delete all approvals and return it
+to in Arbeit. A task that was changed after approval must not stay accepted.
 
-Changing owner or assignee does not delete approvals of users that stay in the
-pair; approvals of users that leave the pair stop counting because the
-required set is computed from the current pair. The change is recorded in the
-event log.
+Changing owner is organizational and does not touch approvals.
+
+Changing the assignee list keeps approvals of users that stay in the list;
+removed assignees' approvals are deleted and stop counting, new assignees must
+approve. The state is recomputed from the remaining approvals: removing an
+unapproved assignee can accept a task, adding an assignee can reopen the
+sign-off. The change is recorded in the event log.
 
 Parent tasks cannot be accepted while any child is open (not abgenommen and not
 verworfen). Checking a parent done is still allowed.
@@ -123,7 +130,7 @@ endpoint works on the shared workspace.
     POST   /api/projects              {title,description}
     PATCH  /api/projects/{id}
     GET    /api/tasks?view=mine|today|open|all&project=&parent=
-    POST   /api/tasks                 {project_id,title,description,priority,due,remind,owner_id,assignee_id,parent_id}
+    POST   /api/tasks                 {project_id,title,description,priority,due,remind,owner_id,assignee_ids,parent_id}
     GET    /api/tasks/{id}
     PATCH  /api/tasks/{id}            content fields only, never state
     DELETE /api/tasks/{id}
@@ -145,15 +152,16 @@ SQLite, single file, pure Go driver (modernc.org/sqlite).
     users(id, email unique, name, password_hash, token_hash, created_at)
     projects(id, title, description, archived, created_at)
     tasks(id, project_id, parent_id, title, description, priority,
-          owner_id, assignee_id, due_date, remind_at,
+          owner_id, due_date, remind_at,
           started_at, discarded_at, created_at, updated_at)
+    task_assignees(task_id, user_id, primary key(task_id,user_id))
     approvals(task_id, user_id, created_at, primary key(task_id,user_id))
     events(id, task_id, actor_id, kind, reason, created_at)
 
 Dates are TEXT in ISO form (2026-12-14), timestamps RFC3339.
 
-There is no per-project approval count. The approver set is the owner/assignee
-pair; a configurable number would contradict that rule.
+There is no per-project approval count. The approver set is exactly the
+assignee list; a configurable number would contradict that rule.
 
 ## Later
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -104,10 +105,10 @@ func (s *Store) Finish(ctx context.Context, taskID, userID int64) (Task, error) 
 		if t.State == StateAccepted {
 			return fmt.Errorf("%w: task is already accepted", ErrBadTransition)
 		}
-		if t.AssigneeID == nil {
+		if len(t.AssigneeIDs) == 0 {
 			return ErrNoAssignee
 		}
-		if userID != t.OwnerID && userID != *t.AssigneeID {
+		if !slices.Contains(t.AssigneeIDs, userID) {
 			return ErrNotApprover
 		}
 
@@ -329,38 +330,63 @@ func (s *Store) UpdateTask(ctx context.Context, taskID int64, p TaskPatch, actor
 			}
 			t.OwnerID = *p.OwnerID
 		}
-		if p.AssigneeID != nil {
-			if *p.AssigneeID == 0 {
-				t.AssigneeID = nil
-			} else {
-				if _, err := getUser(ctx, tx, *p.AssigneeID); err != nil {
+		if p.AssigneeIDs != nil {
+			ids := RequiredApprovers(*p.AssigneeIDs)
+			for _, id := range ids {
+				if _, err := getUser(ctx, tx, id); err != nil {
 					return err
 				}
-				t.AssigneeID = p.AssigneeID
 			}
+			t.AssigneeIDs = ids
 		}
 
-		if !contentChanged(before, t) {
+		assigneesChanged := !sameIDs(before.AssigneeIDs, t.AssigneeIDs)
+		otherChanged := contentChanged(before, t)
+		ownerChanged := before.OwnerID != t.OwnerID
+		if !assigneesChanged && !otherChanged && !ownerChanged {
 			out = before
 			return nil
 		}
 
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE tasks SET title = ?, description = ?, priority = ?, project_id = ?,
-				parent_id = ?, owner_id = ?, assignee_id = ?, due_date = ?, remind_at = ?,
+				parent_id = ?, owner_id = ?, due_date = ?, remind_at = ?,
 				updated_at = ? WHERE id = ?`,
 			t.Title, t.Description, t.Priority, t.ProjectID, t.ParentID, t.OwnerID,
-			t.AssigneeID, t.DueDate, t.RemindAt, now(), taskID); err != nil {
+			t.DueDate, t.RemindAt, now(), taskID); err != nil {
 			return err
+		}
+		if assigneesChanged {
+			if err := saveAssignees(ctx, tx, taskID, t.AssigneeIDs); err != nil {
+				return err
+			}
 		}
 
 		if before.State == StateDone || before.State == StateAccepted {
-			if _, err := tx.ExecContext(ctx, `DELETE FROM approvals WHERE task_id = ?`, taskID); err != nil {
-				return err
+			withdrawn := otherChanged
+			if otherChanged {
+				// Content changed after approval: all sign-offs are withdrawn.
+				if _, err := tx.ExecContext(ctx, `DELETE FROM approvals WHERE task_id = ?`, taskID); err != nil {
+					return err
+				}
+			} else {
+				// Only assignees or owner changed: sign-offs of remaining
+				// assignees stay valid, removed assignees stop counting.
+				for _, a := range before.Approvals {
+					if slices.Contains(t.AssigneeIDs, a.UserID) {
+						continue
+					}
+					if _, err := tx.ExecContext(ctx,
+						`DELETE FROM approvals WHERE task_id = ? AND user_id = ?`,
+						taskID, a.UserID); err != nil {
+						return err
+					}
+					withdrawn = true
+				}
 			}
 			// Withdrawn approval means work continues, even if the task was
 			// never started explicitly.
-			if before.StartedAt == "" {
+			if withdrawn && before.StartedAt == "" {
 				if err := setStarted(ctx, tx, taskID); err != nil {
 					return err
 				}
@@ -376,12 +402,22 @@ func (s *Store) UpdateTask(ctx context.Context, taskID int64, p TaskPatch, actor
 }
 
 func contentChanged(a, b Task) bool {
-	if a.Title != b.Title || a.Description != b.Description ||
+	return a.Title != b.Title || a.Description != b.Description ||
 		a.Priority != b.Priority || a.ProjectID != b.ProjectID ||
-		a.OwnerID != b.OwnerID || a.DueDate != b.DueDate || a.RemindAt != b.RemindAt {
-		return true
+		a.DueDate != b.DueDate || a.RemindAt != b.RemindAt ||
+		!sameID(a.ParentID, b.ParentID)
+}
+
+func sameIDs(a, b []int64) bool {
+	if len(a) != len(b) {
+		return false
 	}
-	return !sameID(a.ParentID, b.ParentID) || !sameID(a.AssigneeID, b.AssigneeID)
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func sameID(a, b *int64) bool {

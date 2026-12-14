@@ -132,3 +132,64 @@ func TestCommentDeleteAndBadJSON(t *testing.T) {
 		t.Fatalf("unknown bearer token = %d, want 401", resp.StatusCode)
 	}
 }
+
+func TestSingleAndMultipleAssignees(t *testing.T) {
+	c, _ := newAPI(t)
+	c.setup()
+
+	pe := c.createUser("Pe", "pe@example.org", "pe-passwort-123", false)
+	peID := id(pe["id"])
+	martinID := id(c.user["id"])
+	project := c.do(http.MethodPost, "/api/projects", map[string]any{"title": "Todo"}, http.StatusCreated)
+	projectID := id(project["id"])
+
+	// Only Martin assigned: Martin alone closes it.
+	own := c.do(http.MethodPost, "/api/tasks", map[string]any{
+		"project_id": projectID, "title": "Eigene Todo", "assignee_ids": []any{martinID},
+	}, http.StatusCreated)
+	if own["state"] != "new" {
+		t.Fatalf("state = %v", own["state"])
+	}
+	if got := own["approvals_needed"].([]any); len(got) != 1 || id(got[0]) != martinID {
+		t.Fatalf("approvals_needed = %v, want [%d]", got, martinID)
+	}
+	closed := c.do(http.MethodPost, "/api/tasks/"+itoa(id(own["id"]))+"/finish", nil, http.StatusOK)
+	if closed["state"] != "accepted" {
+		t.Fatalf("single assignee after finish = %v, want accepted", closed["state"])
+	}
+
+	// Both assigned: one finish is done, the second is accepted.
+	shared := c.do(http.MethodPost, "/api/tasks", map[string]any{
+		"project_id": projectID, "title": "Gemeinsam", "assignee_ids": []any{martinID, peID},
+	}, http.StatusCreated)
+	sharedID := id(shared["id"])
+	first := c.do(http.MethodPost, "/api/tasks/"+itoa(sharedID)+"/finish", nil, http.StatusOK)
+	if first["state"] != "done" {
+		t.Fatalf("after first finish = %v, want done", first["state"])
+	}
+	peClient := &apiClient{t: t, base: c.base, client: &http.Client{Jar: mustJar(t)}}
+	peClient.do(http.MethodPost, "/api/login", map[string]any{
+		"email": "pe@example.org", "password": "pe-passwort-123",
+	}, http.StatusOK)
+	second := peClient.do(http.MethodPost, "/api/tasks/"+itoa(sharedID)+"/finish", nil, http.StatusOK)
+	if second["state"] != "accepted" {
+		t.Fatalf("after both finishes = %v, want accepted", second["state"])
+	}
+
+	// No assignees: finishing is rejected.
+	none := c.do(http.MethodPost, "/api/tasks", map[string]any{
+		"project_id": projectID, "title": "Niemand", "assignee_ids": []any{},
+	}, http.StatusCreated)
+	if got := none["assignee_ids"].([]any); len(got) != 0 {
+		t.Fatalf("assignee_ids = %v, want []", got)
+	}
+	c.do(http.MethodPost, "/api/tasks/"+itoa(id(none["id"]))+"/finish", nil, http.StatusConflict)
+
+	// Omitted assignee_ids defaults to the creator.
+	def := c.do(http.MethodPost, "/api/tasks", map[string]any{
+		"project_id": projectID, "title": "Default",
+	}, http.StatusCreated)
+	if got := def["assignee_ids"].([]any); len(got) != 1 || id(got[0]) != martinID {
+		t.Fatalf("default assignee_ids = %v, want [%d]", got, martinID)
+	}
+}

@@ -38,7 +38,7 @@ code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 PEJAR=$(mktemp)
 [ "$(code -X POST "$API/login" -c "$PEJAR" -d '{"email":"pe@example.org","password":"pe-passwort-123"}')" = 200 ] || { echo "pe login failed"; exit 1; }
 [ "$(code -X POST "$API/projects" -b "$JAR" -d '{"title":"Haushalt"}')" = 201 ] || { echo "project failed"; exit 1; }
-[ "$(code -X POST "$API/tasks" -b "$JAR" -d '{"project_id":1,"title":"Testaufgabe","assignee_id":2}')" = 201 ] || { echo "task failed"; exit 1; }
+[ "$(code -X POST "$API/tasks" -b "$JAR" -d '{"project_id":1,"title":"Testaufgabe","assignee_ids":[1,2]}')" = 201 ] || { echo "task failed"; exit 1; }
 [ "$(code -X POST "$API/tasks/1/start" -b "$JAR")" = 200 ] || { echo "start failed"; exit 1; }
 [ "$(code -X POST "$API/tasks/1/finish" -b "$JAR")" = 200 ] || { echo "finish failed"; exit 1; }
 [ "$(code -X POST "$API/tasks/1/finish" -b "$PEJAR")" = 200 ] || { echo "second finish failed"; exit 1; }

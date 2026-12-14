@@ -1,6 +1,9 @@
 package tracker
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // State is the lifecycle state of a task. It is never set by a client
 // directly; every mutation recomputes it from the task and its approvals.
@@ -32,7 +35,9 @@ type Approval struct {
 	CreatedAt string
 }
 
-// Task is a single item in a project.
+// Task is a single item in a project. Owner is organizational (who created
+// or is responsible for the task); AssigneeIDs are the people who do the work
+// and therefore the ones who must sign off before the task is accepted.
 type Task struct {
 	ID          int64
 	ProjectID   int64
@@ -41,7 +46,7 @@ type Task struct {
 	Description string
 	Priority    int
 	OwnerID     int64
-	AssigneeID  *int64
+	AssigneeIDs []int64
 	State       State
 	DueDate     string
 	RemindAt    string
@@ -53,13 +58,21 @@ type Task struct {
 }
 
 // RequiredApprovers returns the distinct users that must declare done before
-// a task is accepted: owner and assignee. A task without an assignee has only
-// the owner, but finishing is rejected in that case anyway.
-func RequiredApprovers(ownerID int64, assigneeID *int64) []int64 {
-	if assigneeID == nil || *assigneeID == ownerID {
-		return []int64{ownerID}
+// a task is accepted: every assignee. The owner is not included unless the
+// owner is also an assignee. A task without assignees returns an empty list
+// and cannot be accepted.
+func RequiredApprovers(assignees []int64) []int64 {
+	seen := make(map[int64]bool, len(assignees))
+	out := make([]int64, 0, len(assignees))
+	for _, id := range assignees {
+		if id == 0 || seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, id)
 	}
-	return []int64{ownerID, *assigneeID}
+	slices.Sort(out)
+	return out
 }
 
 // DeriveState computes the state from the stored facts. It is the single
@@ -68,7 +81,7 @@ func DeriveState(t Task, approvals []Approval) State {
 	if t.DiscardedAt != "" {
 		return StateDiscarded
 	}
-	if t.AssigneeID == nil {
+	if len(RequiredApprovers(t.AssigneeIDs)) == 0 {
 		// Nothing can be accepted without someone to accept it with.
 		if t.StartedAt != "" {
 			return StateInProgress
@@ -76,7 +89,7 @@ func DeriveState(t Task, approvals []Approval) State {
 		return StateNew
 	}
 
-	required := RequiredApprovers(t.OwnerID, t.AssigneeID)
+	required := RequiredApprovers(t.AssigneeIDs)
 	approved := make(map[int64]bool, len(approvals))
 	for _, a := range approvals {
 		approved[a.UserID] = true
@@ -100,10 +113,10 @@ func DeriveState(t Task, approvals []Approval) State {
 	}
 }
 
-// CountedApprovers returns the approvals that belong to the current
-// owner/assignee pair. Approvals of former members do not count.
+// CountedApprovers returns the approvals that belong to the current assignee
+// set. Approvals of former assignees do not count.
 func CountedApprovers(t Task, approvals []Approval) []int64 {
-	required := RequiredApprovers(t.OwnerID, t.AssigneeID)
+	required := RequiredApprovers(t.AssigneeIDs)
 	present := make(map[int64]bool, len(approvals))
 	for _, a := range approvals {
 		present[a.UserID] = true
