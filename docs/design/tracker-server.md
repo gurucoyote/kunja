@@ -14,7 +14,8 @@ In scope:
 
 - users (two initially), shared workspace
 - projects (flat list, archive flag)
-- tasks with title, description, priority, due date, reminder date
+- tasks with title, optional description, priority, due date, reminder date
+- dashboard web UI as the main interface (mobile-friendly daily jour fix)
 - optional email notifications for overdue and reminder-reached tasks
   (opt-in per task, off by default)
 - owner (organizational) and one or more assignees per task
@@ -107,6 +108,39 @@ opt-in: no email goes out by default.
 - Clients set and change the flag with `POST /api/tasks` and
   `PATCH /api/tasks/{id}` (`notify_email`).
 
+## Task content and display conventions
+
+Every task has a required title and an optional description. The usage
+convention follows our calendar: the title normally carries everything one
+needs to know, the description holds extra details (addresses, URLs, notes).
+Comments on tasks are rare; the description is the normal place for details.
+
+In list and dashboard views:
+
+- the title is always visible;
+- a task with a non-empty description is visually unmistakable, with a
+  marker that is not colour-only (for example an icon plus an accessible
+  label such as "Details" for screenreaders);
+- the description is not expanded inline in the overview; opening the task
+  (or the detail view) shows it.
+
+## Dashboard (main web UI)
+
+The dashboard is the primary interface and the place for the daily jour fix.
+It lists all current tasks (states neu and in Arbeit), sorted by the fixed
+rule above: overdue, reminder reached, priority, due date, age.
+
+- Simple and uncluttered, usable on phone and tablet as well as desktop.
+- Each row shows the title, the people involved, due/reminder date, priority
+  and the description marker.
+- "Fertig" can be triggered directly from the dashboard for the current
+  user, without opening the task; the state updates in place. A task that
+  still needs another assignee's sign-off stays visible as "fertig" until
+  everyone approved, then leaves the dashboard.
+- Ergonomics and UX matter: large touch targets, no hover-only controls,
+  keyboard and screenreader operable, works without JavaScript if possible
+  (server rendered), and no confirmation dialog for the common finish action.
+
 ## Priorities
 
 Three levels, stored as integers:
@@ -185,7 +219,6 @@ assignee list; a configurable number would contradict that rule.
 
 ## Later
 
-- web UI (server rendered, screenreader first)
 - CLI commands on the new API
 - MCP tools
 - optional labels
