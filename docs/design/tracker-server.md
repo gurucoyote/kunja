@@ -130,6 +130,10 @@ The dashboard is the primary interface and the place for the daily jour fix.
 It lists all current tasks (states neu and in Arbeit), sorted by the fixed
 rule above: overdue, reminder reached, priority, due date, age.
 
+- At the top a tab bar for projects: the first tab is "Alle" (all projects),
+  followed by the existing active projects. Each tab shows the number of
+  open/active tasks in it (states neu and in Arbeit). Selecting a tab filters
+  the dashboard list; "Alle" shows the merged list in the same sort order.
 - Simple and uncluttered, usable on phone and tablet as well as desktop.
 - Each row shows the title, the people involved, due/reminder date, priority
   and the description marker.
