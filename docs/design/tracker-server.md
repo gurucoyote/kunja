@@ -256,6 +256,29 @@ Task detail view:
 - A normal back link to the dashboard; the browser back button must work.
   The detail is a page, not a modal, so VoiceOver focus order stays simple.
 
+## Recent view for the jour fix
+
+Status: decided 2026-12-14, implementation open (ticket kronach-iyw).
+
+A further list view shows what was finished recently, for the daily jour fix.
+It has two groups, in this order:
+
+1. Waiting for sign-off: tasks in state fertig (at least one assignee
+   approved, not all), all of them, newest approval first. These are the ones
+   someone still has to confirm.
+2. Closed: tasks in state abgenommen or verworfen whose closing lies within
+   the last seven days, newest first.
+
+Closing time needs no new column: for abgenommen it is the newest approval's
+created_at, for verworfen it is discarded_at. Content changes that withdraw
+approvals remove the task from the accepted group by themselves.
+
+- API: `GET /api/tasks?view=recent`, combinable with the project filter.
+- Each row names the state word, the title, who is missing for an approval
+  and the date; one element per row, same rules as the dashboard.
+- An empty view says plainly that nothing was finished recently.
+- Reopen and other actions stay in the detail view, as everywhere.
+
 ## Priorities
 
 Three levels, stored as integers:
