@@ -332,30 +332,34 @@ Dates are TEXT in ISO form (2026-12-14), timestamps RFC3339.
 There is no per-project approval count. The approver set is exactly the
 assignee list; a configurable number would contradict that rule.
 
-## Calendar (read-only)
+## Calendar
 
 Status: decided 2026-12-14, implementation open (ticket kronach-3q6).
 
-The CalDAV access from lait (`internal/caldav`) moves into kronach. It serves
-planning and scheduling, so for now it is read-only: calendars and events in
-a date range. Writing, editing and deleting events and two-way sync are out
-of scope.
+The CalDAV access from lait (`internal/caldav`) moves into kronach as a full
+calendar client: viewing, creating, editing and deleting events, so a
+screenreader user can manage the calendar in kronach itself. It also serves
+planning and scheduling next to the tasks.
 
 - Server-side configuration: `kronachd` holds the CalDAV credentials
   (`CALDAV_BASE_URL`, `CALDAV_USERNAME`, `CALDAV_PASSWORD` from the
   environment). Clients never see them.
 - New package `internal/caldav`, taken over from lait (same author, BSD-3
-  on both sides); the read paths are used, the mutation code is not wired.
+  on both sides), including the mutation paths (create, update, delete).
 - API behind the normal auth (session cookie or bearer token):
-  `GET /api/calendar/calendars` and
+  `GET /api/calendar/calendars`,
   `GET /api/calendar/events?from=YYYY-MM-DD&to=YYYY-MM-DD&calendar=<name>`
-  (default today to seven days ahead; local times).
+  (default today to seven days ahead; local times),
+  `POST /api/calendar/events`, `PATCH /api/calendar/events/{uid}`,
+  `DELETE /api/calendar/events/{uid}`.
 - Without configuration the endpoints answer with an explicit "calendar is
   not configured" state, not a server error.
+- Web UI: accessible calendar view (day/week list, one event per row as one
+  element, native forms with explicit Save and Cancel, same rules as the task
+  dashboard), plus events on the task dashboard next to tasks with dates.
 - Web UI, CLI and MCP consume the API like every other endpoint; no client
-  talks CalDAV directly.
-- Later (not part of this step): showing events in the dashboard next to
-  tasks with dates, and matching due dates with existing events.
+  talks CalDAV directly. MCP exposes the calendar tools for agents.
+- Later: matching due dates with existing events.
 
 ## Later
 
