@@ -153,6 +153,10 @@ rule above: overdue, reminder reached, priority, due date, age.
   semantic landmarks (header, nav, main), one h1, logical heading levels and
   list markup, DOM order matching the visual order. Project tabs are plain
   links in a labelled nav with aria-current, not a JavaScript tab widget.
+  Each tab is exactly one element in the accessibility tree: a single link
+  whose text is the project name and count, for example "Haushalt (5)".
+  No nested buttons, no separate count element, no extra helper text; the
+  label alone is enough because the UI is known to its daily user.
   Every task is a list item whose title is a heading/link; action buttons
   carry the task title in their accessible name (for example "Fertig:
   <title>") so repeated "Fertig" buttons are distinguishable. Dynamic
