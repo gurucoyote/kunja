@@ -167,6 +167,21 @@ rule above: overdue, reminder reached, priority, due date, age.
   detail view; for screenreaders the "Details" menu entry is the reliable
   path. Dynamic changes are announced through one polite status region;
   native HTML controls are used instead of custom ARIA widgets.
+- The task list has a stable heading (for example "Aufgaben") above it so a
+  screenreader user can jump back to the list with heading navigation.
+- The action menu is row-local DOM created under the activated row, not one
+  shared tray moved around the document (moving a menu in the DOM proved
+  unreliable in iPhone VoiceOver). Only one row menu is open at a time.
+  Opening moves focus to the first action; closing returns focus to the row
+  trigger. The whole row is the trigger; a separate per-row "more actions"
+  button was tried in prior art and worked worse on iPhone.
+- Editing forms (quick add, inline edit, detail edit) use explicit Save and
+  Cancel controls and never save on blur; blur-save loses edits when mobile
+  focus moves. The quick-add input and button get a comfortable height and
+  16px font on iOS so focus is easy and iOS does not zoom on focus.
+- Without JavaScript the same row activation falls back to a normal page
+  request that shows the actions (or the detail view); the core flow must
+  not depend on the in-place tray.
 - Ergonomics and UX matter: comfortable touch targets, no hover-only
   controls, keyboard and screenreader operable, works without JavaScript if
   possible (server rendered), and no confirmation dialog for the common
