@@ -91,3 +91,14 @@ Activate only when the user explicitly asks for a harsh critique or "blood
 mirror". Read the relevant code and design docs first, then report strictly as
 1. Findings ordered by severity with file:line references, 2. Gaps/Risks,
 3. Next Actions. Blunt and evidence-based; no fixes during the critique.
+
+## Tickets
+
+Tickets live with bd in `.beads/`, prefix `kunja`. Every bd call uses
+`--no-daemon` (set in `.beads/config.yaml`). After a ticket change:
+
+    bd export -o .beads/issues.jsonl --no-daemon
+    git add .beads/issues.jsonl
+
+and commit it with the change. Close with the flag: `bd close <id> -r "<reason>"`.
+Remote git operations stay manual: no push unless Martin asks for it.
