@@ -16,7 +16,7 @@ In scope:
 - projects (flat list, archive flag)
 - tasks with title, description, priority, due date, reminder date
 - optional email notifications for overdue and reminder-reached tasks
-  (opt-in per user, off by default)
+  (opt-in per task, off by default)
 - owner (organizational) and one or more assignees per task
 - subtasks by parent_id (one level shown in the UI, storage is a tree)
 - states: neu, in Arbeit, fertig, abgenommen, verworfen
@@ -95,16 +95,17 @@ Email notification for overdue tasks (due_date < today) and tasks whose
 reminder date is reached (remind_at <= today) is possible, but strictly
 opt-in: no email goes out by default.
 
-- The opt-in is a field on the user, not on the task:
-  `users.email_notifications` (boolean, default false / 0).
-- Only assignees with `email_notifications = true` receive a notification;
-  the owner does not get one unless also assigned and opted in.
+- The opt-in is a field on the task, not on the user:
+  `tasks.notify_email` (boolean, default false / 0).
+- A task with `notify_email = true` notifies its assignees (to the email
+  address stored on the user); the owner does not get one unless also
+  assigned. A task with `notify_email = false` sends nothing.
 - Each task is notified at most once per trigger (overdue / reminder reached)
   so a daily run does not mail the same ticket again every day.
 - SMTP settings live on the server (configuration, never in the database).
-  Without SMTP configuration no mail is sent, even for opted-in users.
-- A client can read and change its own setting via `GET /api/me` and
-  `PATCH /api/me {email_notifications}`.
+  Without SMTP configuration no mail is sent, even for tasks with the flag on.
+- Clients set and change the flag with `POST /api/tasks` and
+  `PATCH /api/tasks/{id}` (`notify_email`).
 
 ## Priorities
 
@@ -142,7 +143,6 @@ endpoint works on the shared workspace.
     POST   /api/token                 long-lived token for CLI and MCP, shown once
     POST   /api/password              change own password
     GET    /api/me
-    PATCH  /api/me                    {email_notifications} (own opt-in, default off)
     GET    /api/users
     POST   /api/users                 admin only {name,email,password,is_admin}
     POST   /api/users/{id}/password   self or admin
@@ -150,7 +150,7 @@ endpoint works on the shared workspace.
     POST   /api/projects              {title,description}
     PATCH  /api/projects/{id}
     GET    /api/tasks?view=mine|today|open|all&project=&parent=
-    POST   /api/tasks                 {project_id,title,description,priority,due,remind,owner_id,assignee_ids,parent_id}
+    POST   /api/tasks                 {project_id,title,description,priority,due,remind,owner_id,assignee_ids,parent_id,notify_email}
     GET    /api/tasks/{id}
     PATCH  /api/tasks/{id}            content fields only, never state
     DELETE /api/tasks/{id}
@@ -169,11 +169,10 @@ cannot produce an inconsistent task.
 
 SQLite, single file, pure Go driver (modernc.org/sqlite).
 
-    users(id, email unique, name, password_hash, token_hash, created_at,
-          email_notifications default 0)
+    users(id, email unique, name, password_hash, token_hash, created_at)
     projects(id, title, description, archived, created_at)
     tasks(id, project_id, parent_id, title, description, priority,
-          owner_id, due_date, remind_at,
+          owner_id, due_date, remind_at, notify_email default 0,
           started_at, discarded_at, created_at, updated_at)
     task_assignees(task_id, user_id, primary key(task_id,user_id))
     approvals(task_id, user_id, created_at, primary key(task_id,user_id))
