@@ -15,6 +15,8 @@ In scope:
 - users (two initially), shared workspace
 - projects (flat list, archive flag)
 - tasks with title, description, priority, due date, reminder date
+- optional email notifications for overdue and reminder-reached tasks
+  (opt-in per user, off by default)
 - owner (organizational) and one or more assignees per task
 - subtasks by parent_id (one level shown in the UI, storage is a tree)
 - states: neu, in Arbeit, fertig, abgenommen, verworfen
@@ -22,7 +24,7 @@ In scope:
 - REST API for web, CLI and MCP
 
 Out of scope: kanban buckets, percent done, repeats, attachments, teams,
-per-project permission levels, labels (maybe later), mail notifications.
+per-project permission levels, labels (maybe later).
 
 ## Roles
 
@@ -87,6 +89,23 @@ sign-off. The change is recorded in the event log.
 Parent tasks cannot be accepted while any child is open (not abgenommen and not
 verworfen). Checking a parent done is still allowed.
 
+## Email notifications
+
+Email notification for overdue tasks (due_date < today) and tasks whose
+reminder date is reached (remind_at <= today) is possible, but strictly
+opt-in: no email goes out by default.
+
+- The opt-in is a field on the user, not on the task:
+  `users.email_notifications` (boolean, default false / 0).
+- Only assignees with `email_notifications = true` receive a notification;
+  the owner does not get one unless also assigned and opted in.
+- Each task is notified at most once per trigger (overdue / reminder reached)
+  so a daily run does not mail the same ticket again every day.
+- SMTP settings live on the server (configuration, never in the database).
+  Without SMTP configuration no mail is sent, even for opted-in users.
+- A client can read and change its own setting via `GET /api/me` and
+  `PATCH /api/me {email_notifications}`.
+
 ## Priorities
 
 Three levels, stored as integers:
@@ -123,6 +142,7 @@ endpoint works on the shared workspace.
     POST   /api/token                 long-lived token for CLI and MCP, shown once
     POST   /api/password              change own password
     GET    /api/me
+    PATCH  /api/me                    {email_notifications} (own opt-in, default off)
     GET    /api/users
     POST   /api/users                 admin only {name,email,password,is_admin}
     POST   /api/users/{id}/password   self or admin
@@ -149,7 +169,8 @@ cannot produce an inconsistent task.
 
 SQLite, single file, pure Go driver (modernc.org/sqlite).
 
-    users(id, email unique, name, password_hash, token_hash, created_at)
+    users(id, email unique, name, password_hash, token_hash, created_at,
+          email_notifications default 0)
     projects(id, title, description, archived, created_at)
     tasks(id, project_id, parent_id, title, description, priority,
           owner_id, due_date, remind_at,
