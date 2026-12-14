@@ -12,7 +12,7 @@ import (
 var BuiltinTools []mcp.Tool
 
 // registerBuiltinTools adds simple diagnostic tools that bypass Cobra.
-// They are useful to verify that the Kunja MCP server itself works
+// They are useful to verify that the Kronach MCP server itself works
 // even when the Cobra integration fails.
 func registerBuiltinTools(s *server.MCPServer) {
 	// ---- ping ---------------------------------------------------------

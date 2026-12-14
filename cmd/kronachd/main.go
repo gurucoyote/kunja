@@ -1,4 +1,4 @@
-// Command kunjad serves the kunja tracker over HTTP.
+// Command kronachd serves the kronach tracker over HTTP.
 package main
 
 import (
@@ -13,13 +13,13 @@ import (
 	"syscall"
 	"time"
 
-	"kunja/internal/httpapi"
-	"kunja/internal/tracker"
+	"kronach/internal/httpapi"
+	"kronach/internal/tracker"
 )
 
 func main() {
 	addr := flag.String("addr", ":8080", "listen address")
-	dbPath := flag.String("db", "kunja.db", "path to the SQLite database")
+	dbPath := flag.String("db", "kronach.db", "path to the SQLite database")
 	secure := flag.Bool("secure-cookies", false, "mark the session cookie as Secure (behind TLS)")
 	flag.Parse()
 
@@ -40,7 +40,7 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("kunjad listening on %s, database %s", *addr, *dbPath)
+		log.Printf("kronachd listening on %s, database %s", *addr, *dbPath)
 		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("listen: %v", err)
 		}

@@ -1,6 +1,6 @@
 Third-party notices
 
-kunja ships two binaries: kunja (CLI) and kunjad (server). Each module
+kronach ships two binaries: kronach (CLI) and kronachd (server). Each module
 linked into them is listed below with its licence text and copyright
 lines, so that a binary handed out carries what its licences ask for
 (NOTICE, AGENTS.md). The list is generated - do not edit it by hand:

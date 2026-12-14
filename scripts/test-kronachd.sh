@@ -1,11 +1,11 @@
 #!/bin/sh
-# Live battery against the built kunjad binary: setup, login, task lifecycle.
-# Usage: ./scripts/test-kunjad.sh ./kunjad
+# Live battery against the built kronachd binary: setup, login, task lifecycle.
+# Usage: ./scripts/test-kronachd.sh ./kronachd
 set -eu
 cd "$(dirname "$0")/.."
-BIN=${1:-./kunjad}
-PORT=${KUNJA_TEST_PORT:-18089}
-DB=$(mktemp -d)/kunja.db
+BIN=${1:-./kronachd}
+PORT=${KRONACH_TEST_PORT:-18089}
+DB=$(mktemp -d)/kronach.db
 LOG=$(mktemp)
 
 "$BIN" --addr "127.0.0.1:$PORT" --db "$DB" >"$LOG" 2>&1 &
@@ -20,7 +20,7 @@ i=0
 until curl -fsS "http://127.0.0.1:$PORT/healthz" >/dev/null 2>&1; do
 	i=$((i + 1))
 	if [ "$i" -gt 50 ]; then
-		echo "kunjad did not become healthy; log:"
+		echo "kronachd did not become healthy; log:"
 		cat "$LOG"
 		exit 1
 	fi
@@ -46,4 +46,4 @@ state=$(curl -fsS -b "$JAR" "$API/tasks/1" | sed -n 's/.*"state":"\([^"]*\)".*/\
 [ "$state" = accepted ] || { echo "state=$state, want accepted"; exit 1; }
 [ "$(code "$API/tasks/1")" = 401 ] || { echo "unauthenticated request was not 401"; exit 1; }
 
-echo "kunjad live battery ok"
+echo "kronachd live battery ok"

@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
-	"kunja/internal/tracker"
+	"kronach/internal/tracker"
 )
 
 // SessionCookieName is the cookie carrying the browser session.
-const SessionCookieName = "kunja_session"
+const SessionCookieName = "kronach_session"
 
 // Server wires the store to HTTP handlers.
 type Server struct {

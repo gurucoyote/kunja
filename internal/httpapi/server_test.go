@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"testing"
 
-	"kunja/internal/tracker"
+	"kronach/internal/tracker"
 )
 
 type apiClient struct {

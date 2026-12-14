@@ -11,7 +11,7 @@ import (
 
 var (
 	Version   = "0.1"
-	AppName   = "kunja"
+	AppName   = "kronach"
 	ConfigDir string
 )
 
@@ -27,7 +27,7 @@ func defaultConfigDir() string {
 
 func legacyConfigDir() string {
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		return filepath.Join(home, "."+AppName)
+		return filepath.Join(home, ".kunja")
 	}
 	return ""
 }

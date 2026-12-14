@@ -57,6 +57,6 @@ echo "== build binaries"
 ./scripts/build.sh
 
 echo "== live battery"
-./scripts/test-kunjad.sh ./kunjad
+./scripts/test-kronachd.sh ./kronachd
 
 echo "all green"

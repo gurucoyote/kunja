@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 
-	"kunja/api"
+	"kronach/api"
 )
 
 // AuthService defines authentication related operations.

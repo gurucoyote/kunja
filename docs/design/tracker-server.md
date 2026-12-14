@@ -1,10 +1,10 @@
-# kunja tracker server - design
+# kronach tracker server - design
 
 Status: decided 2026-12-14, implementation in progress.
 
 ## Why
 
-kunja was a CLI client for Vikunja. The old instance is gone and Vikunja is
+kronach was a CLI client for Vikunja. The old instance is gone and Vikunja is
 too feature-heavy for two people. The replacement is a small tracker server
 with a clean API; CLI, web UI and MCP are separate clients of that API.
 

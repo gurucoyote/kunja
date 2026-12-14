@@ -2,7 +2,7 @@ package cmd
 
 // "list" sub-command: mirrors the default (root) listing behaviour so that the
 // functionality is reachable both from an explicit command name (CLI + MCP)
-// and from the bare invocation of "kunja".
+// and from the bare invocation of "kronach".
 //
 // It simply delegates to rootCmd.RunE, avoiding any code duplication.
 

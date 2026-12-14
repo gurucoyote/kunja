@@ -5,7 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"kunja/api"
+	"kronach/api"
 	"sort"
 	"strconv"
 	"strings"

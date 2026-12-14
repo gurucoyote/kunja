@@ -95,20 +95,20 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/mark3labs/mcp-go/mcp"
 
-	"kunja/pkg"          // path follows your module name
+	"kronach/pkg"          // path follows your module name
 )
 
 var mcpLog string
 
 var mcpCmd = &cobra.Command{
 	Use:   "mcp",
-	Short: "Run Kunja as an MCP server over stdio",
+	Short: "Run Kronach as an MCP server over stdio",
 	RunE:  runMCP,
 }
 
 func init() {
 	rootCmd.AddCommand(mcpCmd)
-	mcpCmd.Flags().StringVarP(&mcpLog, "log", "l", "kunja-mcp.log", "debug log")
+	mcpCmd.Flags().StringVarP(&mcpLog, "log", "l", "kronach-mcp.log", "debug log")
 }
 
 func runMCP(_ *cobra.Command, _ []string) error {
@@ -118,7 +118,7 @@ func runMCP(_ *cobra.Command, _ []string) error {
 		log.SetOutput(io.MultiWriter(os.Stderr, f))
 	}
 
-	s := server.NewMCPServer("kunja", "0.1.0")
+	s := server.NewMCPServer("kronach", "0.1.0")
 
 	// Example: expose the existing `users` Cobra command.
 	userTool := pkg.CobraToMcp(usersCmd, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -144,7 +144,7 @@ package logic
 import (
 	"context"
 	"encoding/json"
-	"kunja/api"
+	"kronach/api"
 )
 
 // ListUsers returns pretty JSON string of all users.
@@ -194,14 +194,14 @@ The generic handler would:
 CLI mode (default):
 
 ```bash
-kunja users
+kronach users
 ```
 
 MCP mode:
 
 ```bash
-kunja mcp
+kronach mcp
 ```
 
-Your Kunja instance now speaks both human CLI and MCP without duplicated
+Your Kronach instance now speaks both human CLI and MCP without duplicated
 metadata.

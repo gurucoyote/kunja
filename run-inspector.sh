@@ -6,15 +6,15 @@ SCRIPT_DIR=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
 cd "$SCRIPT_DIR"
 
 # 2) build the binary
-echo "🛠 Building kunja…"
-go build -o kunja .
+echo "🛠 Building kronach…"
+go build -o kronach .
 
 # 3) write out the Inspector config
 cat > inspector.config.json << 'EOF'
 {
   "mcpServers": {
-    "kunja-mcp": {
-      "command": "./kunja",
+    "kronach-mcp": {
+      "command": "./kronach",
       "args": ["mcp"],
       "env": {}
     }
@@ -28,4 +28,4 @@ cat inspector.config.json
 echo "🚀 Starting MCP Inspector…"
 npx @modelcontextprotocol/inspector \
   --config=inspector.config.json \
-  --server=kunja-mcp
+  --server=kronach-mcp

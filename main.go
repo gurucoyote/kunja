@@ -1,7 +1,7 @@
 package main
 
 import (
-	"kunja/cmd"
+	"kronach/cmd"
 )
 
 func main() {

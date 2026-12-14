@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"kunja/adapter/vikunja"
-	"kunja/api" // Added for api package
-	"kunja/internal/service"
+	"kronach/adapter/vikunja"
+	"kronach/api" // Added for api package
+	"kronach/internal/service"
 	"os"
 	"os/exec"
 	"sort"
@@ -54,7 +54,7 @@ var (
 var lastExecutedCmd *cobra.Command
 
 var rootCmd = &cobra.Command{
-	Use:   "kunja",
+	Use:   "kronach",
 	Short: "A CLI client for the Vikunja task management API",
 	Long:  `A CLI client for the Vikunja task management API. It allows you to interact with the Vikunja API from the command line.`,
 	PersistentPreRun: func(cmd *cobra.Command, args []string) {
@@ -64,7 +64,7 @@ var rootCmd = &cobra.Command{
 		}
 		token := viper.GetString("token")
 		if token == "" {
-			fmt.Println("No token found – please run `kunja login` first.")
+			fmt.Println("No token found – please run `kronach login` first.")
 			os.Exit(1)
 		}
 
@@ -209,9 +209,9 @@ func hasAnnotation(cmd *cobra.Command, key string) bool {
 func init() {
 	cobra.OnInitialize(initConfig)
 	rootCmd.PersistentFlags().BoolVarP(&Verbose, "verbose", "v", false, "verbose output")
-	rootCmd.PersistentFlags().StringVarP(&Username, "username", "u", "", "username for the API (can also be set with KUNJA_USERNAME environment variable)")
-	rootCmd.PersistentFlags().StringVarP(&Password, "password", "p", "", "password for the API (can also be set with KUNJA_PASSWORD environment variable)")
-	rootCmd.PersistentFlags().StringVarP(&BaseUrl, "baseurl", "b", "", "base URL for the API (can also be set with KUNJA_BASEURL environment variable)")
+	rootCmd.PersistentFlags().StringVarP(&Username, "username", "u", "", "username for the API (can also be set with KRONACH_USERNAME environment variable)")
+	rootCmd.PersistentFlags().StringVarP(&Password, "password", "p", "", "password for the API (can also be set with KRONACH_PASSWORD environment variable)")
+	rootCmd.PersistentFlags().StringVarP(&BaseUrl, "baseurl", "b", "", "base URL for the API (can also be set with KRONACH_BASEURL environment variable)")
 	rootCmd.PersistentFlags().BoolVarP(&ShowAll, "all", "a", false, "show all tasks")
 	rootCmd.PersistentFlags().BoolVar(&Insecure, "insecure", false, "skip TLS certificate verification (use only when you fully trust the endpoint)")
 	rootCmd.PersistentFlags().IntVar(&TaskLimit, "limit", 0, "maximum number of tasks to fetch (0 = unlimited)")

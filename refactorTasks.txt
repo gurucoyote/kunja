@@ -1,4 +1,4 @@
-Kunja – Refactor Task List
+Kronach – Refactor Task List
 ==========================
 
 Purpose
@@ -90,7 +90,7 @@ turn-around:
 
 5.2 [M][S] Config precedence: flags > env > file > default
 
-5.3 [L][S] Add `kunja config print` command
+5.3 [L][S] Add `kronach config print` command
 --------------------------------------------------------------------
 6. Tests & CI
 --------------------------------------------------------------------

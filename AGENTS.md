@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Kunja is a small task tracker for two people: Go, SQLite, one HTTP API, a
+Kronach is a small task tracker for two people: Go, SQLite, one HTTP API, a
 server binary and a CLI binary. The design is in
 `docs/design/tracker-server.md`; read it before changing behaviour.
 
@@ -14,12 +14,12 @@ new features go into `internal/tracker` and `internal/httpapi`.
   after every mutation and is never accepted from a client.
 - `internal/httpapi/`: routes, auth (session cookie or bearer token), JSON
   encoding, error-to-status mapping.
-- `cmd/kunjad/`: server binary (flags, shutdown, exit codes).
+- `cmd/kronachd/`: server binary (flags, shutdown, exit codes).
 - `cmd/`, `api/`, `adapter/`: legacy CLI client.
-- `scripts/build.sh`: builds `kunja` and `kunjad` into the repo root.
+- `scripts/build.sh`: builds `kronach` and `kronachd` into the repo root.
 - `scripts/check-all.sh`: the full check (gofmt, go fix, build, vet, test,
   race, staticcheck, govulncheck, licence check, build, live battery).
-- `scripts/test-kunjad.sh`: live battery against the built `kunjad`.
+- `scripts/test-kronachd.sh`: live battery against the built `kronachd`.
 - `scripts/third-party-notices.py`: generates/checks THIRD_PARTY_NOTICES.md.
 
 ## Build and check
@@ -101,7 +101,7 @@ mirror". Read the relevant code and design docs first, then report strictly as
 
 ## Tickets
 
-Tickets live with bd in `.beads/`, prefix `kunja`. Every bd call uses
+Tickets live with bd in `.beads/`, prefix `kronach`. Every bd call uses
 `--no-daemon` (set in `.beads/config.yaml`). After a ticket change:
 
     bd export -o .beads/issues.jsonl --no-daemon

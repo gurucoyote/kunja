@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write THIRD_PARTY_NOTICES.md for the binaries we hand out.
 
-Every module linked into kunja or kunjad is listed with the full text of its
+Every module linked into kronach or kronachd is listed with the full text of its
 licence file and its copyright lines; modules that share one text share one
 entry. A module without a licence file fails the run, because "no licence"
 means all rights reserved and must not be shipped.
@@ -17,8 +17,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "THIRD_PARTY_NOTICES.md")
-COMMANDS = [".", "./cmd/kunjad"]
-MODULE = "kunja"
+COMMANDS = [".", "./cmd/kronachd"]
+MODULE = "kronach"
 LICENCE_NAMES = ("LICENSE", "LICENCE", "COPYING", "COPYRIGHT", "NOTICE")
 
 
@@ -119,7 +119,7 @@ def main():
     lines = [
         "Third-party notices",
         "",
-        "kunja ships two binaries: kunja (CLI) and kunjad (server). Each module",
+        "kronach ships two binaries: kronach (CLI) and kronachd (server). Each module",
         "linked into them is listed below with its licence text and copyright",
         "lines, so that a binary handed out carries what its licences ask for",
         "(NOTICE, AGENTS.md). The list is generated - do not edit it by hand:",

@@ -1,7 +1,7 @@
-kunja
+kronach
 Copyright 2026 Guru Coyote
 
-kunja is distributed under the BSD-3-Clause licence (see LICENSE).
+kronach is distributed under the BSD-3-Clause licence (see LICENSE).
 
 It links third-party Go modules. NOTICE names the modules whose licences ask
 for a notice or copyright line; the licence texts themselves are generated

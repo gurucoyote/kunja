@@ -1,14 +1,14 @@
 # Binaries built by scripts/build.sh or `go build` in the repository root.
 # Anchored: an unanchored pattern would also hide cmd/<name>/ sources.
-/kunja
-/kunja.exe
-/kunjad
-/kunjad.exe
+/kronach
+/kronach.exe
+/kronachd
+/kronachd.exe
 
 # Local state, caches and editor/agent leftovers.
 /go/
 /.cache/
-/.kunja/
+/.kronach/
 *.db
 *.db-journal
 *.db-wal

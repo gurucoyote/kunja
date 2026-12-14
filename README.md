@@ -1,6 +1,6 @@
-# kunja
+# kronach
 
-Kunja ist ein kleiner Aufgaben-Tracker für wenige Nutzer: Go, SQLite, eine
+Kronach ist ein kleiner Aufgaben-Tracker für wenige Nutzer: Go, SQLite, eine
 HTTP-API, ein Server-Binary und ein CLI-Binary.
 
 Die frühere Rolle als Vikunja-CLI-Client steht noch im Baum (`cmd/`, `api/`,
@@ -13,12 +13,12 @@ stehen in `docs/design/tracker-server.md`.
     export GOTOOLCHAIN=auto
     scripts/build.sh
 
-Das legt `kunja` (CLI) und `kunjad` (Server) im Wurzelverzeichnis ab. Beide
+Das legt `kronach` (CLI) und `kronachd` (Server) im Wurzelverzeichnis ab. Beide
 sind in `.gitignore` verankert und gehören nicht ins Repository.
 
 ## Server
 
-    ./kunjad --addr :8080 --db kunja.db
+    ./kronachd --addr :8080 --db kronach.db
 
 Beim ersten Start ist die Datenbank leer. Der Server druckt den Aufruf für
 den ersten Admin (POST /api/setup). Danach:
@@ -34,14 +34,14 @@ Alle Endpunkte stehen in `docs/design/tracker-server.md`.
 
 Das Skript fährt gofmt, `go fix -diff`, Build, vet, Tests, Race-Tests,
 staticcheck, govulncheck, die Lizenzprüfung und eine Live-Probe gegen das
-gebaute `kunjad`.
+gebaute `kronachd`.
 
 ## Aufbau
 
 - `internal/tracker`: Regeln und Speicher. Der Zustand einer Aufgabe wird
   immer abgeleitet (`DeriveState`), nie vom Client gesetzt.
 - `internal/httpapi`: HTTP-Schicht, Auth per Session-Cookie oder Bearer-Token.
-- `cmd/kunjad`: Server-Binary (Flags, Signal-Handling, Exit-Codes).
+- `cmd/kronachd`: Server-Binary (Flags, Signal-Handling, Exit-Codes).
 - `cmd/`, `api/`, `adapter/`, `internal/core`, `internal/service`, `pkg/`:
   alter Vikunja-CLI-Client, nur noch Referenz.
 - `docs/design/`: Design-Dokumente.

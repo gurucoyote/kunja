@@ -17,8 +17,8 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
-	"kunja/adapter/vikunja"
-	"kunja/api"
+	"kronach/adapter/vikunja"
+	"kronach/api"
 )
 
 /*
@@ -31,7 +31,7 @@ func prepareServices(ctx context.Context) (context.Context, Services, error) {
 	token := viper.GetString("token")
 	base := viper.GetString("baseurl")
 	if token == "" || base == "" {
-		return ctx, Services{}, fmt.Errorf("missing token or baseurl – run `kunja login` first")
+		return ctx, Services{}, fmt.Errorf("missing token or baseurl – run `kronach login` first")
 	}
 
 	client := api.NewApiClient(base, token, api.ClientOptions{
@@ -513,19 +513,19 @@ func buildMCPServer() *server.MCPServer {
 
 var mcpCmd = &cobra.Command{
 	Use:         "mcp",
-	Short:       "Run Kunja as an MCP server over stdio",
+	Short:       "Run Kronach as an MCP server over stdio",
 	Annotations: map[string]string{"skip_mcp": "true"},
 	RunE:        runMCP,
 }
 
 func init() {
 	rootCmd.AddCommand(mcpCmd)
-	defaultLogPath := filepath.Join(defaultConfigDir(), "kunja-mcp.log")
+	defaultLogPath := filepath.Join(defaultConfigDir(), "kronach-mcp.log")
 	mcpCmd.Flags().StringVarP(&mcpLog, "log", "l", defaultLogPath, "debug log file")
 
 	// Custom help prints a human-readable catalogue of all MCP tools.
 	mcpCmd.SetHelpFunc(func(cmd *cobra.Command, _ []string) {
-		fmt.Fprintln(cmd.OutOrStdout(), "Run Kunja as an MCP server over stdio.")
+		fmt.Fprintln(cmd.OutOrStdout(), "Run Kronach as an MCP server over stdio.")
 		fmt.Fprintln(cmd.OutOrStdout(), "Available tools:")
 
 		// Ensure the BuiltinTools slice is populated; this happens when the

@@ -1,9 +1,9 @@
 package api
 
-import "kunja/internal/core"
+import "kronach/internal/core"
 
 // Alias the pure domain models from internal/core so existing
-// packages can keep importing `kunja/api` without churn.
+// packages can keep importing `kronach/api` without churn.
 // All behaviour now lives in core; api only re-exports the types.
 type (
 	Bucket            = core.Bucket

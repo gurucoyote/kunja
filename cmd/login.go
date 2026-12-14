@@ -3,8 +3,8 @@ package cmd
 import (
 	"fmt"
 
-	"kunja/adapter/vikunja"
-	"kunja/api"
+	"kronach/adapter/vikunja"
+	"kronach/api"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
