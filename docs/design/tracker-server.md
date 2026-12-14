@@ -164,6 +164,69 @@ rule above: overdue, reminder reached, priority, due date, age.
   finish action. The dashboard is server-rendered so tasks changed via CLI
   or agent show up on reload; no client-side state that can go stale.
 
+## Information design
+
+The dashboard is a decision and action surface, not a data dump. It answers
+three questions at a glance: what is urgent, who is involved, and what can I
+do right now. Everything else is detail on demand.
+
+Principles:
+
+- Exception first: overdue and reminder-reached tasks are visually and
+  verbally distinct (label plus restrained accent, never colour alone).
+- Suppress defaults: normal priority, absent due/remind dates, empty
+  descriptions and empty comments are not shown as noise. High and Low
+  priority are shown as words; Normal is omitted unless in the detail view.
+- Progressive disclosure: the dashboard row carries title, assignees,
+  due/reminder, priority when non-default, description marker and the finish
+  action. Description text, comments, event history, owner, notify flag,
+  parent and timestamps live in the task detail view.
+- Consistency: one row layout everywhere; the same field always appears in
+  the same place and with the same wording. In the "Alle" view the project
+  name is shown as a small secondary label; inside a single project tab it is
+  omitted.
+- Scannability: one primary line per task (the title), one secondary meta
+  line, one action area. On narrow screens the action stacks below the meta
+  line instead of shrinking. No nested cards, no shadows fighting for
+  attention, no badges for every field.
+- Relative time for decisions, exact date in detail: "überfällig",
+  "heute", "morgen" near the decision, with the date still present in the
+  meta line or detail so nothing is ambiguous.
+- Sign-off visibility: for a task with several assignees, show who has
+  already approved and who is still missing, in words (for example "wartet
+  auf Pe"), not as an icon-only state.
+- Empty and loading states: an empty list says plainly that nothing is open
+  and points to the quick-add row. The quick-add row is the first focusable
+  control after the project navigation so a new task takes one Tab and one
+  Enter.
+- Feedback: every action produces a short polite status message naming the
+  task ("Fertig: <title>", "Wartet auf Pe: <title>"). No modal confirmation
+  for finish. The list updates in place or by a normal reload; server state
+  is the source of truth.
+
+Layout, top to bottom:
+
+1. A slim header with the app name and the current context (for example
+   "Alle Projekte" or the active project name).
+2. Project navigation: "Alle" plus active projects, each with its active
+   task count in the link text.
+3. Quick-add row: title field, optional priority selector, add button.
+4. The task list in the fixed sort order. Each task is one list item:
+   title (link to detail, heading level for rotor navigation), meta line
+   (assignees, due/reminder, priority, description marker, project in
+   "Alle"), and the finish button.
+5. Nothing below the list except an optional short footer; no persistent
+   overlays, no sticky bars that cover focus on small screens.
+
+Task detail view:
+
+- Full title as the page h1, description, comments, and all metadata
+  (project, owner, assignees, priority, due, remind, notify_email, parent).
+- Actions appropriate to the state (start, finish, reject, reopen, discard,
+  edit) with the same wording as the dashboard.
+- A normal back link to the dashboard; the browser back button must work.
+  The detail is a page, not a modal, so VoiceOver focus order stays simple.
+
 ## Priorities
 
 Three levels, stored as integers:
