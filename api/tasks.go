@@ -25,7 +25,6 @@ func (client *ApiClient) GetAllTasks(ctx context.Context, params GetAllTasksPara
 	return tasks, nil
 }
 
-
 // UpdateTask updates a task. This includes marking it as done.
 // Assignees you pass will be updated, see their individual endpoints for more details on how this is done.
 // To update labels, see the description of the endpoint.

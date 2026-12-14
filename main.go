@@ -1,4 +1,5 @@
 package main
+
 import (
 	"kunja/cmd"
 )
@@ -6,4 +7,3 @@ import (
 func main() {
 	cmd.Execute()
 }
-

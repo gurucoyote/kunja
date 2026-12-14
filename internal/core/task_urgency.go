@@ -1,6 +1,9 @@
 package core
 
-import "time"
+import (
+	"math"
+	"time"
+)
 
 // CalculateUrgency computes the urgency score of the task according to the
 // Vikunja formula.  It is attached to *Task here (the type owner) so that the
@@ -27,15 +30,20 @@ func (task *Task) CalculateUrgency() {
 // getDueDateScore converts the remaining days until due-date into the score
 // defined by Vikunja’s web client.
 func (task *Task) getDueDateScore() int {
-	if task.DueDate.IsZero() {
+	return dueDateScore(task.DueDate, time.Now())
+}
+
+// dueDateScore is the pure part of getDueDateScore, so tests can pin the clock.
+func dueDateScore(due, now time.Time) int {
+	if due.IsZero() {
 		return 0
 	}
 
-	dueDays := int(task.DueDate.Sub(time.Now()).Hours() / 24)
+	dueDays := int(math.Floor(due.Sub(now).Hours() / 24))
 
 	switch {
 	case dueDays < 0:
-		return 6    // overdue
+		return 6 // overdue
 	case dueDays == 0:
 		return 5
 	case dueDays == 1:
@@ -47,7 +55,7 @@ func (task *Task) getDueDateScore() int {
 	case dueDays <= 10:
 		return 1
 	case dueDays > 14:
-		return -1   // “Someday”
+		return -1 // “Someday”
 	default: // 11-14 days
 		return 0
 	}

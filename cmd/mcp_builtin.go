@@ -32,7 +32,7 @@ func registerBuiltinTools(s *server.MCPServer) {
 		mcp.WithString("text", mcp.Required(), mcp.Description("text to echo")),
 	)
 	s.AddTool(echoTool, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		args, _ := req.Params.Arguments.(map[string]interface{})
+		args, _ := req.Params.Arguments.(map[string]any)
 		text := fmt.Sprint(args["text"])
 		return mcp.NewToolResultText(text), nil
 	})
@@ -46,7 +46,7 @@ func registerBuiltinTools(s *server.MCPServer) {
 		mcp.WithNumber("b", mcp.Required()),
 	)
 	s.AddTool(sumTool, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		args, _ := req.Params.Arguments.(map[string]interface{})
+		args, _ := req.Params.Arguments.(map[string]any)
 		// JSON numbers arrive as float64
 		a, _ := args["a"].(float64)
 		b, _ := args["b"].(float64)

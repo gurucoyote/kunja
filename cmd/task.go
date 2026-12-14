@@ -5,8 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"sort"
 	"kunja/api"
+	"sort"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -25,7 +25,6 @@ var newCmd = &cobra.Command{
 		title := strings.Join(args, " ")
 		svc := getServices(cmd)
 		due, _ := cmd.Flags().GetString("due")
-
 
 		projectId := viper.GetInt("project")
 		if projectId == 0 {

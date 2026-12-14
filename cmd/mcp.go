@@ -1,16 +1,13 @@
 package cmd
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"log"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -54,7 +51,7 @@ func prepareServices(ctx context.Context) (context.Context, Services, error) {
 }
 
 func listHandler(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	argMap, _ := req.Params.Arguments.(map[string]interface{})
+	argMap, _ := req.Params.Arguments.(map[string]any)
 	showAll, _ := argMap["all"].(bool)
 	verbose, _ := argMap["verbose"].(bool)
 	limit := viper.GetInt("limit")
@@ -108,7 +105,7 @@ func buildMCPServer() *server.MCPServer {
 		mcp.WithNumber("project", mcp.Required(), mcp.Description("project ID")),
 	)
 	s.AddTool(newTool, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		argMap, _ := req.Params.Arguments.(map[string]interface{})
+		argMap, _ := req.Params.Arguments.(map[string]any)
 		title, _ := argMap["title"].(string)
 		due, _ := argMap["due"].(string)
 		projFloat, ok := argMap["project"].(float64)
@@ -138,7 +135,7 @@ func buildMCPServer() *server.MCPServer {
 		mcp.WithBoolean("verbose", mcp.Description("raw JSON output")),
 	)
 	s.AddTool(projectsTool, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		argMap, _ := req.Params.Arguments.(map[string]interface{})
+		argMap, _ := req.Params.Arguments.(map[string]any)
 		verbose, _ := argMap["verbose"].(bool)
 
 		ctx, svc, err := prepareServices(ctx)
@@ -181,7 +178,7 @@ func buildMCPServer() *server.MCPServer {
 		mcp.WithString("dur", mcp.Description("Go duration (e.g. 2h30m), ISO-8601 (e.g. P1DT30M) or human (e.g. '2 hours')")),
 	)
 	s.AddTool(addTool, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		args, _ := req.Params.Arguments.(map[string]interface{})
+		args, _ := req.Params.Arguments.(map[string]any)
 		base, err := parseTS(pickArg(args, "ts"))
 		if err != nil {
 			return nil, err
@@ -206,7 +203,7 @@ func buildMCPServer() *server.MCPServer {
 		mcp.WithString("dur", mcp.Description("Go duration (e.g. 2h30m), ISO-8601 (e.g. P1DT30M) or human (e.g. '2 hours')")),
 	)
 	s.AddTool(subTool, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		args, _ := req.Params.Arguments.(map[string]interface{})
+		args, _ := req.Params.Arguments.(map[string]any)
 		base, err := parseTS(pickArg(args, "ts"))
 		if err != nil {
 			return nil, err
@@ -228,7 +225,7 @@ func buildMCPServer() *server.MCPServer {
 		mcp.WithString("unit", mcp.Description("seconds|minutes|hours|days (default: seconds)")),
 	)
 	s.AddTool(diffTool, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		args, _ := req.Params.Arguments.(map[string]interface{})
+		args, _ := req.Params.Arguments.(map[string]any)
 		t1, err := parseTS(pickArg(args, "ts"))
 		if err != nil {
 			return nil, err
@@ -260,7 +257,7 @@ func buildMCPServer() *server.MCPServer {
 		mcp.WithString("fromTZ", mcp.Description("interpret naive ts in this zone (if needed)")),
 	)
 	s.AddTool(convertTool, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		args, _ := req.Params.Arguments.(map[string]interface{})
+		args, _ := req.Params.Arguments.(map[string]any)
 		tsStr := pickArg(args, "ts")
 		to := pickArg(args, "toTZ", "to_tz", "tz", "timezone")
 		from := pickArg(args, "fromTZ", "from_tz", "from")
@@ -292,7 +289,7 @@ func buildMCPServer() *server.MCPServer {
 		mcp.WithNumber("days"),
 	)
 	s.AddTool(timecalcTool, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		args, _ := req.Params.Arguments.(map[string]interface{})
+		args, _ := req.Params.Arguments.(map[string]any)
 		op := strings.ToLower(pickArg(args, "op"))
 		switch op {
 		case "add", "plus", "+":
@@ -367,7 +364,7 @@ func buildMCPServer() *server.MCPServer {
 		mcp.WithString("title", mcp.Required(), mcp.Description("project title")),
 	)
 	s.AddTool(createProjectTool, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		argMap, _ := req.Params.Arguments.(map[string]interface{})
+		argMap, _ := req.Params.Arguments.(map[string]any)
 		title, _ := argMap["title"].(string)
 		if strings.TrimSpace(title) == "" {
 			return nil, fmt.Errorf("title argument is required")
@@ -394,7 +391,7 @@ func buildMCPServer() *server.MCPServer {
 		mcp.WithNumber("id", mcp.Required(), mcp.Description("task ID")),
 	)
 	s.AddTool(doneTool, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		argMap, _ := req.Params.Arguments.(map[string]interface{})
+		argMap, _ := req.Params.Arguments.(map[string]any)
 		idFloat, ok := argMap["id"].(float64)
 		if !ok {
 			return nil, fmt.Errorf("id argument is required")
@@ -422,7 +419,7 @@ func buildMCPServer() *server.MCPServer {
 		mcp.WithString("ids", mcp.Required(), mcp.Description("comma-separated list of task IDs (e.g. \"12,34,56\")")),
 	)
 	s.AddTool(deleteTool, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		argMap, _ := req.Params.Arguments.(map[string]interface{})
+		argMap, _ := req.Params.Arguments.(map[string]any)
 		idsRaw, _ := argMap["ids"].(string)
 		idsRaw = strings.TrimSpace(idsRaw)
 		if idsRaw == "" {
@@ -430,7 +427,7 @@ func buildMCPServer() *server.MCPServer {
 		}
 
 		var ids []int
-		for _, part := range strings.Split(idsRaw, ",") {
+		for part := range strings.SplitSeq(idsRaw, ",") {
 			part = strings.TrimSpace(part)
 			if part == "" {
 				continue
@@ -484,7 +481,7 @@ func buildMCPServer() *server.MCPServer {
 		mcp.WithNumber("project", mcp.Description("new project ID")),
 	)
 	s.AddTool(editTool, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		args, _ := req.Params.Arguments.(map[string]interface{})
+		args, _ := req.Params.Arguments.(map[string]any)
 
 		idFloat, ok := args["id"].(float64)
 		if !ok {
@@ -566,94 +563,11 @@ func runMCP(_ *cobra.Command, _ []string) error {
 	return server.ServeStdio(s)
 }
 
-// genericHandler converts MCP parameters to CLI flags and executes the Cobra command.
-func genericHandler(c *cobra.Command) func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		// ---- log incoming JSON request ---------------------------------
-		if raw, err := json.Marshal(req); err == nil {
-			log.Printf(">> %s\n", raw)
-		}
-
-		// Build CLI args from parameters
-		var args []string
-		var keys []string
-
-		// MCP v0.30.0 stores all arguments in the Arguments map.
-		var argMap map[string]interface{}
-		if m, ok := req.Params.Arguments.(map[string]interface{}); ok {
-			argMap = m
-		} else {
-			argMap = map[string]interface{}{}
-		}
-
-		for k := range argMap {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			v := argMap[k]
-			switch vv := v.(type) {
-			case bool:
-				if vv {
-					args = append(args, fmt.Sprintf("--%s", k))
-				}
-			default:
-				args = append(args, fmt.Sprintf("--%s=%v", k, vv))
-			}
-		}
-
-		// Append positional arguments when Arguments is an array (MCP positional args)
-		if rawSlice, ok := req.Params.Arguments.([]interface{}); ok {
-			for _, a := range rawSlice {
-				args = append(args, fmt.Sprint(a))
-			}
-		}
-
-		// Capture stdout and drain it concurrently to avoid pipe-buffer dead-locks.
-		var buf bytes.Buffer
-		stdout := os.Stdout
-		r, w, _ := os.Pipe()
-		os.Stdout = w
-
-		// Drain the pipe while the command is running.
-		done := make(chan struct{})
-		go func() {
-			io.Copy(&buf, r)
-			close(done)
-		}()
-
-		// Execute the command
-		c.SetArgs(args)
-		c.SetContext(ctx)
-		execErr := c.Execute()
-
-		// Restore stdout
-		w.Close() // closing writer lets the copier finish
-		<-done    // wait until everything is copied
-		os.Stdout = stdout
-
-		if execErr != nil {
-			log.Printf("!! %v\n", execErr)
-			return nil, execErr
-		}
-
-		// Prepare MCP result
-		result := mcp.NewToolResultText(buf.String())
-
-		// ---- log outgoing JSON response --------------------------------
-		if raw, err := json.Marshal(result); err == nil {
-			log.Printf("<< %s\n", raw)
-		}
-
-		return result, nil
-	}
-}
-
 // ---------------------------------------------------------------------
 // Helper functions for time tools – forgiving parsing
 // ---------------------------------------------------------------------
 
-func pickArg(m map[string]interface{}, names ...string) string {
+func pickArg(m map[string]any, names ...string) string {
 	for _, n := range names {
 		if v, ok := m[n]; ok {
 			return fmt.Sprint(v)
@@ -662,11 +576,7 @@ func pickArg(m map[string]interface{}, names ...string) string {
 	return ""
 }
 
-func strArg(m map[string]interface{}, name string) string {
-	return fmt.Sprint(m[name])
-}
-
-func numArg(m map[string]interface{}, name string) float64 {
+func numArg(m map[string]any, name string) float64 {
 	if v, ok := m[name]; ok {
 		switch t := v.(type) {
 		case float64:
@@ -703,8 +613,9 @@ func parseTSWithFrom(input, fromTZ string) (time.Time, error) {
 		return t, nil
 	}
 
-	// RFC3339-like without zone -> interpret in fromTZ or local
-	if strings.Contains(input, "T") && !strings.ContainsAny(input, "zZ+-") {
+	// RFC3339-like without zone -> interpret in fromTZ or local.
+	// Only the time part counts: the date itself always contains dashes.
+	if i := strings.Index(input, "T"); i >= 0 && !strings.ContainsAny(input[i+1:], "zZ+-") {
 		loc := time.Local
 		if fromTZ != "" {
 			if l, err := time.LoadLocation(fromTZ); err == nil {
@@ -732,7 +643,7 @@ func parseTSWithFrom(input, fromTZ string) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("invalid ts: %q (RFC3339, YYYY-MM-DD, 'now' or unix epoch)", input)
 }
 
-func parseDur(args map[string]interface{}) (time.Duration, error) {
+func parseDur(args map[string]any) (time.Duration, error) {
 	// Structured fields first
 	total := time.Duration(0)
 	total += time.Duration(numArg(args, "seconds")) * time.Second
