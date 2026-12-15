@@ -26,6 +26,11 @@ den ersten Admin (POST /api/setup). Danach:
 - Browser: Login über POST /api/login, Session-Cookie.
 - CLI und MCP: POST /api/token liefert ein langlebiges Bearer-Token.
 
+Optionale E-Mail-Erinnerungen (nur für Aufgaben mit `notify_email`) aktiviert
+man mit `--smtp-host` und `--smtp-from` oder den Umgebungsvariablen
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` und `SMTP_FROM`.
+Ohne diese Angaben geht keine Mail hinaus.
+
 Alle Endpunkte stehen in `docs/design/tracker-server.md`.
 
 ## Prüfen

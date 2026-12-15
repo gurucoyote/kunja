@@ -116,6 +116,13 @@ CREATE TABLE IF NOT EXISTS events (
 );
 
 CREATE INDEX IF NOT EXISTS events_task_idx ON events(task_id);
+
+CREATE TABLE IF NOT EXISTS task_notifications (
+	task_id     INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+	trigger     TEXT NOT NULL,
+	notified_at TEXT NOT NULL,
+	PRIMARY KEY (task_id, trigger)
+);
 `
 
 func migrate(db *sql.DB) error {

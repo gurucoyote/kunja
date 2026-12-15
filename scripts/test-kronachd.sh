@@ -55,5 +55,7 @@ curl -fsS -b "$JAR" "$BASE/" | grep -q "Haushalt" || { echo "dashboard missing p
 curl -fsSL -b "$JAR" -c "$JAR" "$BASE/tasks" -d "title=Webaufgabe&priority=2&project_id=1" | grep -q "Angelegt: Webaufgabe" || { echo "quick add failed"; exit 1; }
 curl -fsS -b "$JAR" "$API/tasks?view=recent" | grep -q "Testaufgabe" || { echo "recent api missing closed task"; exit 1; }
 curl -fsS -b "$JAR" "$BASE/recent" | grep -q "Kürzlich" || { echo "recent page failed"; exit 1; }
+[ "$(code -X POST "$API/tasks" -b "$JAR" -d '{"project_id":1,"title":"Mit Mail","assignee_ids":[1],"notify_email":true}')" = 201 ] || { echo "notify flag create failed"; exit 1; }
+curl -fsS -b "$JAR" "$API/tasks/3" | grep -q '"notify_email":true' || { echo "notify flag not persisted"; exit 1; }
 
 echo "kronachd live battery ok"
