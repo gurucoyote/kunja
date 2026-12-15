@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kronach - Kürzlich</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+<span class="app">Kronach</span>
+<span class="context">{{.Context}}</span>
+<form method="post" action="/logout" class="logout"><button type="submit">Abmelden</button></form>
+</header>
+<nav aria-label="Projekte" class="projects">
+<a href="/recent"{{if .AllCurrent}} aria-current="page"{{end}}>Alle ({{.TotalCount}})</a>
+{{range .Tabs}}<a href="/recent?project={{.ID}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}} ({{.Count}})</a>
+{{end}}<a href="/">Aufgaben</a><a href="/recent" aria-current="page">Kürzlich</a></nav>
+<main>
+<h1>Kürzlich</h1>
+{{if .Message}}<p class="status" role="status" aria-live="polite">{{.Message}}</p>{{end}}
+{{if .WaitingRows}}
+<h2>Wartet auf Abzeichnung</h2>
+<ul class="tasks">
+{{range .WaitingRows}}
+<li><a class="task-row" href="/tasks/{{.ID}}" aria-label="{{.AriaLabel}}">
+<span class="title">{{.Title}}</span>
+<span class="meta" aria-hidden="true">{{if .Project}}<span class="project">{{.Project}}</span>{{end}}<span class="state">fertig</span>{{if .Waiting}}<span class="waiting">wartet auf {{.Waiting}}</span>{{end}}<span class="date">{{.Date}}</span></span>
+</a></li>
+{{end}}
+</ul>
+{{end}}
+{{if .ClosedRows}}
+<h2>Kürzlich abgeschlossen</h2>
+<ul class="tasks">
+{{range .ClosedRows}}
+<li><a class="task-row" href="/tasks/{{.ID}}" aria-label="{{.AriaLabel}}">
+<span class="title">{{.Title}}</span>
+<span class="meta" aria-hidden="true">{{if .Project}}<span class="project">{{.Project}}</span>{{end}}<span class="state">{{.StateWord}}</span><span class="date">{{.Date}}</span></span>
+</a></li>
+{{end}}
+</ul>
+{{end}}
+{{if and (not .WaitingRows) (not .ClosedRows)}}
+<p class="empty">Kürzlich nichts fertig geworden.</p>
+{{end}}
+</main>
+<footer class="foot">Kronach</footer>
+</body>
+</html>

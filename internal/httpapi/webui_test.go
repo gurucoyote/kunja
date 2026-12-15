@@ -265,3 +265,81 @@ func TestDashboardNoJSFallbackAndDetail(t *testing.T) {
 		t.Fatalf("comment post status=%d body=%s", status, body)
 	}
 }
+
+func TestRecentViewWeb(t *testing.T) {
+	c, store := newWeb(t)
+	c.setup()
+	api := &apiClient{t: t, base: c.base, client: c.client}
+	p := api.do("POST", "/api/projects", map[string]any{"title": "Haushalt"}, 201)
+
+	waiting := api.do("POST", "/api/tasks", map[string]any{
+		"project_id": p["id"], "title": "Miete", "assignee_ids": []int{1, 2},
+	}, 201)
+	api.do("POST", "/api/tasks/"+itoa(int64(waiting["id"].(float64)))+"/finish", nil, 200)
+
+	accepted := api.do("POST", "/api/tasks", map[string]any{
+		"project_id": p["id"], "title": "Hecke", "assignee_ids": []int{1},
+	}, 201)
+	api.do("POST", "/api/tasks/"+itoa(int64(accepted["id"].(float64)))+"/finish", nil, 200)
+
+	discarded := api.do("POST", "/api/tasks", map[string]any{
+		"project_id": p["id"], "title": "Altpapier", "assignee_ids": []int{1},
+	}, 201)
+	api.do("POST", "/api/tasks/"+itoa(int64(discarded["id"].(float64)))+"/discard",
+		map[string]any{"reason": "weg"}, 200)
+
+	old := api.do("POST", "/api/tasks", map[string]any{
+		"project_id": p["id"], "title": "Uralt", "assignee_ids": []int{1},
+	}, 201)
+	oldID := int64(old["id"].(float64))
+	api.do("POST", "/api/tasks/"+itoa(oldID)+"/finish", nil, 200)
+	if _, err := store.DB().Exec(`UPDATE approvals SET created_at = ? WHERE task_id = ?`,
+		"2020-01-01T00:00:00Z", oldID); err != nil {
+		t.Fatal(err)
+	}
+
+	_, dash := c.get("/")
+	if !strings.Contains(dash, `href="/recent"`) {
+		t.Errorf("dashboard missing link to /recent")
+	}
+
+	status, body := c.get("/recent")
+	if status != 200 {
+		t.Fatalf("GET /recent = %d", status)
+	}
+	if strings.Count(body, "<h1") != 1 || !strings.Contains(body, "Kürzlich") {
+		t.Errorf("recent page missing single h1")
+	}
+	for _, want := range []string{
+		"Wartet auf Abzeichnung", "Kürzlich abgeschlossen",
+		"fertig: Miete", "wartet auf Pe",
+		"abgenommen: Hecke", "verworfen: Altpapier",
+		`href="/tasks/`, "Haushalt",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("recent page missing %q\n%s", want, body)
+		}
+	}
+	if strings.Contains(body, "Uralt") {
+		t.Errorf("old closed task shown in recent view")
+	}
+	// One focusable element per row.
+	rows := strings.Count(body, `class="task-row"`)
+	if rows != 3 {
+		t.Errorf("recent rows = %d, want 3", rows)
+	}
+
+	// Project filter.
+	status, body = c.get("/recent?project=" + intID(p["id"]))
+	if status != 200 || !strings.Contains(body, "Miete") {
+		t.Fatalf("recent project filter status=%d", status)
+	}
+
+	// Empty view.
+	empty, _ := newWeb(t)
+	empty.setup()
+	status, body = empty.get("/recent")
+	if status != 200 || !strings.Contains(body, "nichts") {
+		t.Fatalf("empty recent view status=%d body=%s", status, body)
+	}
+}

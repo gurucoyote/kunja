@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 )
 
 func TestRequiredApprovers(t *testing.T) {
@@ -343,5 +344,116 @@ func TestOwnerChangeDoesNotWithdrawApprovals(t *testing.T) {
 	}
 	if edited.State != StateAccepted || len(edited.Approvals) != 2 {
 		t.Fatalf("after owner change state=%s approvals=%d, want accepted with 2", edited.State, len(edited.Approvals))
+	}
+}
+
+func TestRecentView(t *testing.T) {
+	s, martin, pe, project := newStore(t)
+	ctx := context.Background()
+
+	create := func(title string, assignees []int64) Task {
+		t.Helper()
+		task, err := s.CreateTask(ctx, Task{
+			ProjectID: project, Title: title, OwnerID: martin, AssigneeIDs: assignees,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return task
+	}
+	// Two tasks waiting for Pe's sign-off, with controlled approval times.
+	waitOld := create("wartet alt", []int64{martin, pe})
+	if _, err := s.Finish(ctx, waitOld.ID, martin); err != nil {
+		t.Fatal(err)
+	}
+	waitNew := create("wartet neu", []int64{martin, pe})
+	if _, err := s.Finish(ctx, waitNew.ID, martin); err != nil {
+		t.Fatal(err)
+	}
+	setApproval := func(taskID int64, stamp string) {
+		t.Helper()
+		if _, err := s.DB().Exec(`UPDATE approvals SET created_at = ? WHERE task_id = ?`, stamp, taskID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setApproval(waitOld.ID, "2026-12-14T10:00:00+01:00")
+	setApproval(waitNew.ID, "2026-12-15T09:00:00+01:00")
+
+	accepted := create("abgenommen neu", []int64{pe})
+	if _, err := s.Finish(ctx, accepted.ID, pe); err != nil {
+		t.Fatal(err)
+	}
+	setApproval(accepted.ID, "2026-12-13T12:00:00+01:00")
+
+	discarded := create("verworfen neu", []int64{pe})
+	if _, err := s.Discard(ctx, discarded.ID, martin, "nicht mehr nötig"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB().Exec(`UPDATE tasks SET discarded_at = ? WHERE id = ?`,
+		"2026-12-14T08:00:00+01:00", discarded.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	acceptedOld := create("abgenommen alt", []int64{pe})
+	if _, err := s.Finish(ctx, acceptedOld.ID, pe); err != nil {
+		t.Fatal(err)
+	}
+	setApproval(acceptedOld.ID, "2026-12-01T12:00:00+01:00")
+
+	discardedOld := create("verworfen alt", []int64{pe})
+	if _, err := s.Discard(ctx, discardedOld.ID, martin, "zu spät"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB().Exec(`UPDATE tasks SET discarded_at = ? WHERE id = ?`,
+		"2026-12-01T08:00:00+01:00", discardedOld.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.CreateTask(ctx, Task{
+		ProjectID: project, Title: "offen", OwnerID: martin, AssigneeIDs: []int64{pe},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// A recent accepted task in another project for the project filter.
+	other, err := s.CreateProject(ctx, "Garten", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherTask, err := s.CreateTask(ctx, Task{
+		ProjectID: other.ID, Title: "anderes Projekt", OwnerID: martin, AssigneeIDs: []int64{martin},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Finish(ctx, otherTask.ID, martin); err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Date(2026, 12, 15, 11, 0, 0, 0, time.UTC)
+	list, err := s.ListTasks(ctx, Filter{View: "recent", Now: now})
+	if err != nil {
+		t.Fatalf("recent view: %v", err)
+	}
+	want := []string{"wartet neu", "wartet alt", "anderes Projekt", "verworfen neu", "abgenommen neu"}
+	if len(list) != len(want) {
+		got := make([]string, len(list))
+		for i, task := range list {
+			got[i] = task.Title
+		}
+		t.Fatalf("recent = %v, want %v", got, want)
+	}
+	for i, title := range want {
+		if list[i].Title != title {
+			t.Fatalf("position %d = %q, want %q", i, list[i].Title, title)
+		}
+	}
+
+	filtered, err := s.ListTasks(ctx, Filter{View: "recent", ProjectID: &other.ID, Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(filtered) != 1 || filtered[0].Title != "anderes Projekt" {
+		t.Fatalf("recent project filter = %v", filtered)
 	}
 }

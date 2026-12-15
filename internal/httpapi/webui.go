@@ -109,6 +109,7 @@ type rowView struct {
 }
 
 type dashboardPage struct {
+	BasePath       string
 	Context        string
 	AllCurrent     bool
 	TotalCount     int
@@ -166,6 +167,7 @@ func (s *Server) webDashboard(w http.ResponseWriter, r *http.Request) {
 		counts[t.ProjectID]++
 	}
 	page := dashboardPage{
+		BasePath:   "/",
 		Context:    "Alle Projekte",
 		AllCurrent: projectID == 0,
 		TotalCount: len(tasks),

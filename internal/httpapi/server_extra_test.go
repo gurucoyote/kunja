@@ -193,3 +193,52 @@ func TestSingleAndMultipleAssignees(t *testing.T) {
 		t.Fatalf("default assignee_ids = %v, want [%d]", got, martinID)
 	}
 }
+
+func TestRecentViewAPI(t *testing.T) {
+	c, store := newAPI(t)
+	c.setup()
+	pe := c.createUser("Pe", "pe@example.org", "pe-passwort-123", false)
+
+	project := c.do(http.MethodPost, "/api/projects", map[string]any{"title": "Haushalt"}, http.StatusCreated)
+	projectID := id(project["id"])
+	waiting := c.do(http.MethodPost, "/api/tasks", map[string]any{
+		"project_id": projectID, "title": "Wartet", "assignee_ids": []int64{1, id(pe["id"])},
+	}, http.StatusCreated)
+	c.do(http.MethodPost, "/api/tasks/"+itoa(id(waiting["id"]))+"/finish", nil, http.StatusOK)
+
+	closed := c.do(http.MethodPost, "/api/tasks", map[string]any{
+		"project_id": projectID, "title": "Fertig", "assignee_ids": []int{1},
+	}, http.StatusCreated)
+	closedID := id(closed["id"])
+	c.do(http.MethodPost, "/api/tasks/"+itoa(closedID)+"/finish", nil, http.StatusOK)
+
+	old := c.do(http.MethodPost, "/api/tasks", map[string]any{
+		"project_id": projectID, "title": "Alt", "assignee_ids": []int{1},
+	}, http.StatusCreated)
+	oldID := id(old["id"])
+	c.do(http.MethodPost, "/api/tasks/"+itoa(oldID)+"/finish", nil, http.StatusOK)
+	if _, err := store.DB().Exec(`UPDATE approvals SET created_at = ? WHERE task_id = ?`,
+		"2020-01-01T00:00:00Z", oldID); err != nil {
+		t.Fatal(err)
+	}
+
+	recent := c.do(http.MethodGet, "/api/tasks?view=recent", nil, http.StatusOK)
+	list := recent["list"].([]any)
+	if len(list) != 2 {
+		t.Fatalf("recent = %v, want 2 tasks", list)
+	}
+	first := list[0].(map[string]any)
+	second := list[1].(map[string]any)
+	if first["title"] != "Wartet" || first["state"] != "done" {
+		t.Fatalf("first = %v, want waiting done task", first)
+	}
+	if second["title"] != "Fertig" || second["state"] != "accepted" {
+		t.Fatalf("second = %v, want accepted task", second)
+	}
+
+	other := c.do(http.MethodPost, "/api/projects", map[string]any{"title": "Garten"}, http.StatusCreated)
+	filtered := c.do(http.MethodGet, "/api/tasks?view=recent&project="+itoa(id(other["id"])), nil, http.StatusOK)
+	if got := len(filtered["list"].([]any)); got != 0 {
+		t.Fatalf("recent project filter = %d tasks, want 0", got)
+	}
+}

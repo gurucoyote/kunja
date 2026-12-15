@@ -85,6 +85,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /login", s.webLoginSubmit)
 	mux.HandleFunc("POST /logout", s.webLogout)
 	mux.HandleFunc("GET /{$}", s.webDashboard)
+	mux.HandleFunc("GET /recent", s.webRecent)
 	mux.HandleFunc("POST /tasks", s.webQuickAdd)
 	mux.HandleFunc("GET /tasks/{id}/menu", s.webMenu)
 	mux.HandleFunc("GET /tasks/{id}/edit", s.webEditPage)
@@ -441,6 +442,7 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request, user tr
 		View:   q.Get("view"),
 		UserID: user.ID,
 		Today:  s.Now().Format(tracker.DateLayout),
+		Now:    s.Now(),
 	}
 	if raw := q.Get("project"); raw != "" {
 		id, err := strconv.ParseInt(raw, 10, 64)

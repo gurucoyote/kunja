@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -550,12 +551,13 @@ func loadApprovals(ctx context.Context, q dbtx, taskID int64) ([]Approval, error
 
 // Filter selects the rows for a list view.
 type Filter struct {
-	// View is one of open, all, mine, today. Empty means open.
+	// View is one of open, all, mine, today, recent. Empty means open.
 	View      string
 	ProjectID *int64
 	ParentID  *int64
 	UserID    int64
-	Today     string // YYYY-MM-DD, defaults to today
+	Today     string    // YYYY-MM-DD, defaults to today
+	Now       time.Time // reference time for recent view; defaults to Today or now
 }
 
 // ListTasks returns tasks in display order: overdue, reminder reached,
@@ -563,6 +565,9 @@ type Filter struct {
 func (s *Store) ListTasks(ctx context.Context, f Filter) ([]Task, error) {
 	if f.Today == "" {
 		f.Today = time.Now().Format(DateLayout)
+	}
+	if f.View == "recent" {
+		return s.listRecent(ctx, f)
 	}
 	var where []string
 	var args []any
@@ -683,4 +688,134 @@ func mustAffectOne(res sql.Result) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+// listRecent returns the jour fix view: first all tasks waiting for sign-off
+// (state done, newest approval first), then tasks closed (accepted or
+// discarded) within the last seven days, newest closing first.
+func (s *Store) listRecent(ctx context.Context, f Filter) ([]Task, error) {
+	now := f.Now
+	if now.IsZero() && f.Today != "" {
+		if parsed, err := time.Parse(DateLayout, f.Today); err == nil {
+			now = parsed
+		}
+	}
+	if now.IsZero() {
+		now = time.Now()
+	}
+	cutoff := now.AddDate(0, 0, -7)
+
+	where := []string{`state IN ('done','accepted','discarded')`}
+	var args []any
+	if f.ProjectID != nil {
+		where = append(where, `project_id = ?`)
+		args = append(args, *f.ProjectID)
+	}
+	if f.ParentID != nil {
+		where = append(where, `parent_id = ?`)
+		args = append(args, *f.ParentID)
+	}
+	query := `SELECT ` + taskColumns + ` FROM tasks WHERE ` + strings.Join(where, " AND ")
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var all []Task
+	for rows.Next() {
+		t, err := scanTask(rows)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range all {
+		all[i].Approvals, err = loadApprovals(ctx, s.db, all[i].ID)
+		if err != nil {
+			return nil, err
+		}
+		all[i].AssigneeIDs, err = loadAssignees(ctx, s.db, all[i].ID)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	var waiting, closed []Task
+	for _, t := range all {
+		switch t.State {
+		case StateDone:
+			waiting = append(waiting, t)
+		case StateAccepted, StateDiscarded:
+			stamp := closingTime(t)
+			if !stamp.IsZero() && !stamp.Before(cutoff) {
+				closed = append(closed, t)
+			}
+		}
+	}
+	slices.SortStableFunc(waiting, func(a, b Task) int {
+		ta, tb := latestApproval(a), latestApproval(b)
+		if !ta.Equal(tb) {
+			if ta.After(tb) {
+				return -1
+			}
+			return 1
+		}
+		if a.ID > b.ID {
+			return -1
+		}
+		if a.ID < b.ID {
+			return 1
+		}
+		return 0
+	})
+	slices.SortStableFunc(closed, func(a, b Task) int {
+		ta, tb := closingTime(a), closingTime(b)
+		if !ta.Equal(tb) {
+			if ta.After(tb) {
+				return -1
+			}
+			return 1
+		}
+		if a.ID > b.ID {
+			return -1
+		}
+		if a.ID < b.ID {
+			return 1
+		}
+		return 0
+	})
+	return append(waiting, closed...), nil
+}
+
+// latestApproval returns the newest approval timestamp among the counted
+// assignees of a task.
+func latestApproval(t Task) time.Time {
+	counted := CountedApprovers(t, t.Approvals)
+	var latest time.Time
+	for _, a := range t.Approvals {
+		if !slices.Contains(counted, a.UserID) {
+			continue
+		}
+		if parsed, err := time.Parse(time.RFC3339, a.CreatedAt); err == nil && parsed.After(latest) {
+			latest = parsed
+		}
+	}
+	return latest
+}
+
+// closingTime returns when a task left the open states: the newest approval
+// for accepted tasks, discarded_at for discarded ones.
+func closingTime(t Task) time.Time {
+	switch t.State {
+	case StateAccepted:
+		return latestApproval(t)
+	case StateDiscarded:
+		if parsed, err := time.Parse(time.RFC3339, t.DiscardedAt); err == nil {
+			return parsed
+		}
+	}
+	return time.Time{}
 }
