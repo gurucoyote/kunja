@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kronach - {{.Context}}</title>
+<title>{{.Context}}</title>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
 <header class="top">
-<span class="app">Kronach</span>
+
 <span class="context">{{.Context}}</span>
 <form method="post" action="/logout" class="logout"><button type="submit">Abmelden</button></form>
 </header>
@@ -72,7 +72,6 @@
 <p class="empty">nichts offen. Neue Aufgabe oben eintragen.</p>
 {{end}}
 </main>
-<footer class="foot">Kronach</footer>
 <script src="/static/app.js"></script>
 </body>
 </html>

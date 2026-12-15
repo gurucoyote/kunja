@@ -267,6 +267,29 @@ func TestDashboardNoJSFallbackAndDetail(t *testing.T) {
 	}
 }
 
+func TestWebNoKronachBranding(t *testing.T) {
+	c, _ := newWeb(t)
+	c.setup()
+	api := &apiClient{t: t, base: c.base, client: c.client}
+	p := api.do("POST", "/api/projects", map[string]any{"title": "Haushalt"}, 201)
+	api.do("POST", "/api/tasks", map[string]any{"project_id": p["id"], "title": "Milch"}, 201)
+
+	fresh := &webClient{t: t, base: c.base, client: &http.Client{}}
+	loginStatus, loginBody := fresh.get("/login")
+	if loginStatus != 200 || strings.Contains(strings.ToLower(loginBody), "kronach") {
+		t.Fatalf("login page contains project name: status=%d", loginStatus)
+	}
+	for _, path := range []string{"/", "/recent", "/calendar", "/tasks/1", "/tasks/1/edit", "/tasks/1/menu"} {
+		status, body := c.get(path)
+		if status != 200 {
+			t.Fatalf("GET %s = %d", path, status)
+		}
+		if strings.Contains(strings.ToLower(body), "kronach") {
+			t.Fatalf("GET %s contains project name in UI", path)
+		}
+	}
+}
+
 func TestWebCreateProject(t *testing.T) {
 	c, store := newWeb(t)
 	c.setup()

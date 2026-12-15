@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kronach - {{.Task.Title}}</title>
+<title>{{.Task.Title}}</title>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
 <header class="top">
-<span class="app">Kronach</span>
+
 <span class="context">Aktionen</span>
 <form method="post" action="/logout" class="logout"><button type="submit">Abmelden</button></form>
 </header>
@@ -24,6 +24,5 @@
 <li><form method="post" action="/tasks/{{.Task.ID}}/delete"><button type="submit">Löschen</button></form></li>
 </ul>
 </main>
-<footer class="foot">Kronach</footer>
 </body>
 </html>
