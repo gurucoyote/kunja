@@ -8,13 +8,23 @@
   --alert: #8a3b2e;
 }
 * { box-sizing: border-box; }
-html { font-size: 16px; }
+html {
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
 body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   line-height: 1.5;
+  text-wrap: pretty;
+}
+h1, h2 { text-wrap: balance; }
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 body > header, body > nav, body > main, body > footer {
   max-width: 46rem;
@@ -38,17 +48,25 @@ header.top {
   font: inherit;
 }
 button, .button {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 1px solid var(--line);
   border-radius: 0.4rem;
   background: #fff;
   color: var(--ink);
   padding: 0.45rem 0.85rem;
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   text-decoration: none;
   cursor: pointer;
+  transition: transform 0.12s ease-out, border-color 0.12s ease-out, background-color 0.12s ease-out;
 }
 button:hover, .button:hover { border-color: var(--muted); }
+button:active, .button:active { transform: scale(0.96); }
+@media (prefers-reduced-motion: reduce) {
+  button, .button, nav.projects a { transition: none; }
+  button:active, .button:active, nav.projects a:active { transform: none; }
+}
 nav.projects {
   display: flex;
   flex-wrap: wrap;
@@ -57,14 +75,17 @@ nav.projects {
   padding-bottom: 0.7rem;
 }
 nav.projects a {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   padding: 0.4rem 0.7rem;
-  min-height: 2.5rem;
-  line-height: 1.7;
+  min-height: 2.75rem;
   border-radius: 0.4rem;
   color: var(--accent);
   text-decoration: none;
+  font-variant-numeric: tabular-nums;
+  transition: transform 0.12s ease-out, color 0.12s ease-out;
 }
+nav.projects a:active { transform: scale(0.96); }
 nav.projects a[aria-current="page"] {
   background: var(--accent);
   color: #fff;
@@ -94,7 +115,7 @@ form.quick-add input[type="text"] {
 form.quick-add select, form.quick-add button { min-height: 2.75rem; font-size: 16px; }
 .status { min-height: 1.4rem; color: var(--accent); }
 .error { color: var(--alert); }
-.meta { color: var(--muted); font-size: 0.9rem; }
+.meta { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 ul.tasks { list-style: none; padding: 0; margin: 0; }
 li.task { border-bottom: 1px solid var(--line); }
 a.task-row {
@@ -132,7 +153,10 @@ input[type="date"], select {
   background: #fff;
   font-size: 16px;
   max-width: 100%;
+  min-height: 2.75rem;
 }
+input[type="checkbox"] { width: 1.25rem; height: 1.25rem; vertical-align: middle; }
+input[type="checkbox"] + label { display: inline-block; padding: 0.55rem 0.25rem; }
 .edit-form p { margin: 0.7rem 0; }
 .edit-form label { display: block; margin-bottom: 0.15rem; }
 .edit-form input[type="text"], .edit-form select, .edit-form textarea { width: 100%; }
