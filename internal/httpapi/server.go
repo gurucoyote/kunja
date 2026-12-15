@@ -75,6 +75,24 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/tasks/{id}/reopen", s.authed(s.action("reopen")))
 	mux.Handle("POST /api/tasks/{id}/discard", s.authed(s.action("discard")))
 
+	static, err := webStatic()
+	if err != nil {
+		log.Printf("web assets: %v", err)
+		static = http.NotFoundHandler()
+	}
+	mux.Handle("GET /static/", static)
+	mux.HandleFunc("GET /login", s.webLoginPage)
+	mux.HandleFunc("POST /login", s.webLoginSubmit)
+	mux.HandleFunc("POST /logout", s.webLogout)
+	mux.HandleFunc("GET /{$}", s.webDashboard)
+	mux.HandleFunc("POST /tasks", s.webQuickAdd)
+	mux.HandleFunc("GET /tasks/{id}/menu", s.webMenu)
+	mux.HandleFunc("GET /tasks/{id}/edit", s.webEditPage)
+	mux.HandleFunc("POST /tasks/{id}/edit", s.webEditSubmit)
+	mux.HandleFunc("GET /tasks/{id}", s.webDetail)
+	mux.HandleFunc("POST /tasks/{id}/comments", s.webComment)
+	mux.HandleFunc("POST /tasks/{id}/{action}", s.webAction)
+
 	return withLogging(mux)
 }
 
@@ -377,6 +395,7 @@ type taskJSON struct {
 	State           string  `json:"state"`
 	Due             string  `json:"due"`
 	Remind          string  `json:"remind"`
+	NotifyEmail     bool    `json:"notify_email"`
 	StartedAt       string  `json:"started_at"`
 	DiscardedAt     string  `json:"discarded_at"`
 	CreatedAt       string  `json:"created_at"`
@@ -394,7 +413,7 @@ func toJSON(t tracker.Task) taskJSON {
 		ID: t.ID, ProjectID: t.ProjectID, ParentID: t.ParentID, Title: t.Title,
 		Description: t.Description, Priority: t.Priority, OwnerID: t.OwnerID,
 		AssigneeIDs: assigneesOrEmpty(t.AssigneeIDs), State: string(t.State), Due: t.DueDate,
-		Remind: t.RemindAt, StartedAt: t.StartedAt, DiscardedAt: t.DiscardedAt,
+		Remind: t.RemindAt, NotifyEmail: t.NotifyEmail, StartedAt: t.StartedAt, DiscardedAt: t.DiscardedAt,
 		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
 		ApprovedBy:      approved,
 		ApprovalsNeeded: tracker.RequiredApprovers(t.AssigneeIDs),
@@ -455,6 +474,7 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request, user t
 		Priority    int      `json:"priority"`
 		Due         string   `json:"due"`
 		Remind      string   `json:"remind"`
+		NotifyEmail bool     `json:"notify_email"`
 		OwnerID     *int64   `json:"owner_id"`
 		AssigneeIDs *[]int64 `json:"assignee_ids"`
 		ParentID    *int64   `json:"parent_id"`
@@ -474,7 +494,8 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request, user t
 	task, err := s.Store.CreateTask(r.Context(), tracker.Task{
 		ProjectID: req.ProjectID, Title: req.Title, Description: req.Description,
 		Priority: req.Priority, DueDate: req.Due, RemindAt: req.Remind,
-		OwnerID: owner, AssigneeIDs: assignees, ParentID: req.ParentID,
+		NotifyEmail: req.NotifyEmail,
+		OwnerID:     owner, AssigneeIDs: assignees, ParentID: req.ParentID,
 	})
 	if err != nil {
 		writeError(w, err)
@@ -509,6 +530,7 @@ func (s *Server) handlePatchTask(w http.ResponseWriter, r *http.Request, user tr
 		Priority    *int     `json:"priority"`
 		Due         *string  `json:"due"`
 		Remind      *string  `json:"remind"`
+		NotifyEmail *bool    `json:"notify_email"`
 		ProjectID   *int64   `json:"project_id"`
 		ParentID    *int64   `json:"parent_id"`
 		OwnerID     *int64   `json:"owner_id"`
@@ -520,7 +542,7 @@ func (s *Server) handlePatchTask(w http.ResponseWriter, r *http.Request, user tr
 	}
 	task, err := s.Store.UpdateTask(r.Context(), id, tracker.TaskPatch{
 		Title: req.Title, Description: req.Description, Priority: req.Priority,
-		DueDate: req.Due, RemindAt: req.Remind, ProjectID: req.ProjectID,
+		DueDate: req.Due, RemindAt: req.Remind, NotifyEmail: req.NotifyEmail, ProjectID: req.ProjectID,
 		ParentID: req.ParentID, OwnerID: req.OwnerID, AssigneeIDs: req.AssigneeIDs,
 	}, user.ID)
 	if err != nil {

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kronach - {{.Context}}</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+<span class="app">Kronach</span>
+<span class="context">{{.Context}}</span>
+<form method="post" action="/logout" class="logout"><button type="submit">Abmelden</button></form>
+</header>
+<nav aria-label="Projekte" class="projects">
+<a href="/"{{if .AllCurrent}} aria-current="page"{{end}}>Alle ({{.TotalCount}})</a>
+{{range .Tabs}}<a href="/?project={{.ID}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}} ({{.Count}})</a>
+{{end}}</nav>
+<main>
+<form class="quick-add" method="post" action="/tasks">
+<input type="hidden" name="project_id" value="{{.QuickProjectID}}">
+<input type="hidden" name="next" value="{{.Next}}">
+<label for="qtitle">add task</label>
+<input id="qtitle" name="title" type="text" autocomplete="off" required>
+<label for="qpriority">Priorität</label>
+<select id="qpriority" name="priority">
+<option value="1">Hoch</option>
+<option value="2" selected>Normal</option>
+<option value="3">Niedrig</option>
+</select>
+<button type="submit">Hinzufügen</button>
+</form>
+<p class="status" role="status" aria-live="polite">{{.Message}}</p>
+<h1>Aufgaben</h1>
+{{if .Tasks}}
+<ul class="tasks" id="task-list">
+{{range .Tasks}}
+<li class="task" data-id="{{.ID}}">
+<a class="task-row" href="/tasks/{{.ID}}/menu" aria-label="{{.AriaLabel}}" data-detail="/tasks/{{.ID}}">
+<span class="title">{{.Title}}</span>
+<span class="meta" aria-hidden="true">
+{{if .Project}}<span class="project">{{.Project}}</span>{{end}}
+{{if .StateDone}}<span class="state">fertig</span>{{end}}
+{{if .Waiting}}<span class="waiting">wartet auf {{.Waiting}}</span>{{end}}
+{{if .Assignees}}<span class="assignees">{{.Assignees}}</span>{{end}}
+{{if .DueLabel}}<span class="due">{{.DueLabel}}</span>{{end}}
+{{if .RemindLabel}}<span class="remind">{{.RemindLabel}}</span>{{end}}
+{{if .PriorityLabel}}<span class="priority">{{.PriorityLabel}}</span>{{end}}
+{{if .HasDescription}}<span class="details-marker">Details</span>{{end}}
+</span>
+</a>
+<div class="row-menu" hidden>
+<form method="post" action="/tasks/{{.ID}}/finish"><input type="hidden" name="next" value="{{$.Next}}"><button type="submit">Fertig</button></form>
+<a href="/tasks/{{.ID}}/edit">Bearbeiten</a>
+<a href="/tasks/{{.ID}}">Details</a>
+<form method="post" action="/tasks/{{.ID}}/delete"><input type="hidden" name="next" value="{{$.Next}}"><button type="submit">Löschen</button></form>
+</div>
+</li>
+{{end}}
+</ul>
+{{else}}
+<p class="empty">nichts offen. Neue Aufgabe oben eintragen.</p>
+{{end}}
+</main>
+<footer class="foot">Kronach</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

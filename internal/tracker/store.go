@@ -128,6 +128,7 @@ func migrate(db *sql.DB) error {
 		return err
 	}
 	hasAssigneeColumn := false
+	hasNotifyColumn := false
 	for rows.Next() {
 		var cid int
 		var name, typ string
@@ -141,12 +142,20 @@ func migrate(db *sql.DB) error {
 		if name == "assignee_id" {
 			hasAssigneeColumn = true
 		}
+		if name == "notify_email" {
+			hasNotifyColumn = true
+		}
 	}
 	if err := rows.Err(); err != nil {
 		rows.Close()
 		return err
 	}
 	rows.Close()
+	if !hasNotifyColumn {
+		if _, err := db.Exec(`ALTER TABLE tasks ADD COLUMN notify_email INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+	}
 	if !hasAssigneeColumn {
 		return nil
 	}
@@ -351,7 +360,7 @@ func projectExists(ctx context.Context, q dbtx, id int64) (bool, error) {
 // ---------------------------------------------------------------- tasks ---
 
 const taskColumns = `id, project_id, parent_id, title, description, priority,
-	owner_id, state, due_date, remind_at, started_at, discarded_at,
+	owner_id, state, due_date, remind_at, notify_email, started_at, discarded_at,
 	created_at, updated_at`
 
 // TaskPatch carries the fields a client may change. A nil pointer means "leave
@@ -363,6 +372,7 @@ type TaskPatch struct {
 	Priority    *int
 	DueDate     *string
 	RemindAt    *string
+	NotifyEmail *bool
 	ProjectID   *int64
 	ParentID    *int64
 	OwnerID     *int64
@@ -418,10 +428,10 @@ func (s *Store) CreateTask(ctx context.Context, t Task) (Task, error) {
 	err = s.withTx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
 			`INSERT INTO tasks (project_id, parent_id, title, description, priority,
-				owner_id, state, due_date, remind_at, created_at, updated_at)
-			 VALUES (?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?)`,
+				owner_id, state, due_date, remind_at, notify_email, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?)`,
 			t.ProjectID, t.ParentID, t.Title, t.Description, t.Priority,
-			t.OwnerID, due, remind, stamp, stamp)
+			t.OwnerID, due, remind, t.NotifyEmail, stamp, stamp)
 		if err != nil {
 			return err
 		}
@@ -485,9 +495,10 @@ type scanner interface {
 func scanTask(row scanner) (Task, error) {
 	var t Task
 	var parent sql.NullInt64
+	var notify int
 	err := row.Scan(&t.ID, &t.ProjectID, &parent, &t.Title, &t.Description,
 		&t.Priority, &t.OwnerID, &t.State, &t.DueDate, &t.RemindAt,
-		&t.StartedAt, &t.DiscardedAt, &t.CreatedAt, &t.UpdatedAt)
+		&notify, &t.StartedAt, &t.DiscardedAt, &t.CreatedAt, &t.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Task{}, ErrNotFound
 	}
@@ -497,6 +508,7 @@ func scanTask(row scanner) (Task, error) {
 	if parent.Valid {
 		t.ParentID = &parent.Int64
 	}
+	t.NotifyEmail = notify != 0
 	return t, nil
 }
 

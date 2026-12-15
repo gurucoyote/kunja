@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kronach - {{.Task.Title}}</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+<span class="app">Kronach</span>
+<span class="context">{{.Context}}</span>
+<form method="post" action="/logout" class="logout"><button type="submit">Abmelden</button></form>
+</header>
+<main>
+<p><a href="{{.BackHref}}">Zurück zur Übersicht</a></p>
+<h1>{{.Task.Title}}</h1>
+<p class="status" role="status" aria-live="polite">{{.Message}}</p>
+<p class="detail-state">Status: {{.StateLabel}}{{if .Waiting}} - wartet auf {{.Waiting}}{{end}}</p>
+{{if .Task.Description}}<p class="description">{{.Task.Description}}</p>{{end}}
+
+{{if .ApprovedNames}}<p>Abgezeichnet: {{.ApprovedNames}}</p>{{end}}
+
+<dl class="meta-detail">
+<div><dt>Projekt</dt><dd>{{.ProjectTitle}}</dd></div>
+<div><dt>Owner</dt><dd>{{.OwnerName}}</dd></div>
+<div><dt>Assignees</dt><dd>{{.AssigneeNames}}</dd></div>
+<div><dt>Priorität</dt><dd>{{.PriorityLabel}}</dd></div>
+{{if .Task.DueDate}}<div><dt>Fällig</dt><dd>{{.Task.DueDate}}</dd></div>{{end}}
+{{if .Task.RemindAt}}<div><dt>Erinnerung</dt><dd>{{.Task.RemindAt}}</dd></div>{{end}}
+<div><dt>E-Mail-Erinnerung</dt><dd>{{if .Task.NotifyEmail}}ja{{else}}nein{{end}}</dd></div>
+{{if .ParentTitle}}<div><dt>Übergeordnet</dt><dd><a href="/tasks/{{.ParentID}}">{{.ParentTitle}}</a></dd></div>{{end}}
+<div><dt>Erstellt</dt><dd>{{.Task.CreatedAt}}</dd></div>
+<div><dt>Aktualisiert</dt><dd>{{.Task.UpdatedAt}}</dd></div>
+</dl>
+
+<section class="actions" aria-label="Aktionen">
+{{if .CanStart}}<form method="post" action="/tasks/{{.Task.ID}}/start"><button type="submit">Start</button></form>{{end}}
+{{if .CanFinish}}<form method="post" action="/tasks/{{.Task.ID}}/finish"><button type="submit">Fertig</button></form>{{end}}
+{{if .CanReopen}}<form method="post" action="/tasks/{{.Task.ID}}/reopen"><button type="submit">Wieder öffnen</button></form>{{end}}
+{{if .CanEdit}}<a class="button" href="/tasks/{{.Task.ID}}/edit">Bearbeiten</a>{{end}}
+{{if .CanReject}}
+<form method="post" action="/tasks/{{.Task.ID}}/reject" class="reason-form">
+<label for="reject-reason">Ablehnen mit Grund</label>
+<input id="reject-reason" name="reason" type="text">
+<button type="submit">Ablehnen</button>
+</form>
+{{end}}
+{{if .CanDiscard}}
+<form method="post" action="/tasks/{{.Task.ID}}/discard" class="reason-form">
+<label for="discard-reason">Verwerfen mit Grund</label>
+<input id="discard-reason" name="reason" type="text">
+<button type="submit">Verwerfen</button>
+</form>
+{{end}}
+</section>
+
+<section class="comments" aria-label="Kommentare">
+<h2>Kommentare</h2>
+{{if .Comments}}
+<ul class="comment-list">
+{{range .Comments}}<li><span class="comment-meta">{{.Actor}} - {{.CreatedAt}}</span> {{.Body}}</li>
+{{end}}</ul>
+{{else}}
+<p class="empty">keine Kommentare</p>
+{{end}}
+<form method="post" action="/tasks/{{.Task.ID}}/comments">
+<label for="comment-body">Kommentar</label>
+<textarea id="comment-body" name="body" rows="3"></textarea>
+<button type="submit">Kommentar speichern</button>
+</form>
+</section>
+
+{{if .History}}
+<section class="history" aria-label="Verlauf">
+<h2>Verlauf</h2>
+<ul>
+{{range .History}}<li>{{.Actor}} - {{.Kind}} {{.Reason}} ({{.CreatedAt}})</li>
+{{end}}</ul>
+</section>
+{{end}}
+</main>
+<footer class="foot">Kronach</footer>
+</body>
+</html>

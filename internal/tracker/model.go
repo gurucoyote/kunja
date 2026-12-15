@@ -50,6 +50,7 @@ type Task struct {
 	State       State
 	DueDate     string
 	RemindAt    string
+	NotifyEmail bool
 	StartedAt   string
 	DiscardedAt string
 	CreatedAt   string

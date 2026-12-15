@@ -68,6 +68,9 @@ CREATE TABLE events (
 	if len(task.AssigneeIDs) != 1 || task.AssigneeIDs[0] != 2 {
 		t.Fatalf("migrated assignees = %v, want [2]", task.AssigneeIDs)
 	}
+	if task.NotifyEmail {
+		t.Fatal("notify_email should default to false after migration")
+	}
 
 	rows, err := store.DB().Query(`PRAGMA table_info(tasks)`)
 	if err != nil {

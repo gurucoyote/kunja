@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kronach - {{.Task.Title}} bearbeiten</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+<span class="app">Kronach</span>
+<span class="context">Bearbeiten</span>
+<form method="post" action="/logout" class="logout"><button type="submit">Abmelden</button></form>
+</header>
+<main>
+<p><a href="/tasks/{{.Task.ID}}">Zurück zum Task</a></p>
+<h1>{{.Task.Title}} bearbeiten</h1>
+{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+<form method="post" action="/tasks/{{.Task.ID}}/edit" class="edit-form">
+<p><label for="e-title">Titel</label>
+<input id="e-title" name="title" type="text" required value="{{.Task.Title}}"></p>
+<p><label for="e-description">Beschreibung</label>
+<textarea id="e-description" name="description" rows="4">{{.Task.Description}}</textarea></p>
+<p><label for="e-priority">Priorität</label>
+<select id="e-priority" name="priority">
+<option value="1"{{if eq .Task.Priority 1}} selected{{end}}>Hoch</option>
+<option value="2"{{if eq .Task.Priority 2}} selected{{end}}>Normal</option>
+<option value="3"{{if eq .Task.Priority 3}} selected{{end}}>Niedrig</option>
+</select></p>
+<p><label for="e-project">Projekt</label>
+<select id="e-project" name="project_id">
+{{range .Projects}}<option value="{{.ID}}"{{if eq .ID $.Task.ProjectID}} selected{{end}}>{{.Title}}</option>
+{{end}}</select></p>
+<p><label for="e-due">Fällig (YYYY-MM-DD)</label>
+<input id="e-due" name="due" type="date" value="{{.Task.DueDate}}"></p>
+<p><label for="e-remind">Erinnerung (YYYY-MM-DD)</label>
+<input id="e-remind" name="remind" type="date" value="{{.Task.RemindAt}}"></p>
+<p><label for="e-owner">Owner</label>
+<select id="e-owner" name="owner_id">
+{{range .Users}}<option value="{{.ID}}"{{if eq .ID $.Task.OwnerID}} selected{{end}}>{{.Name}}</option>
+{{end}}</select></p>
+<fieldset>
+<legend>Assignees</legend>
+{{range .Assignees}}
+<p><input id="assignee-{{.ID}}" type="checkbox" name="assignee_ids" value="{{.ID}}"{{if .Checked}} checked{{end}}>
+<label for="assignee-{{.ID}}">{{.Name}}</label></p>
+{{end}}
+</fieldset>
+<p><label for="e-parent">Übergeordnet</label>
+<select id="e-parent" name="parent_id">
+<option value="0">keins</option>
+{{range .Parents}}<option value="{{.ID}}"{{if eq .ID $.ParentID}} selected{{end}}>{{.Title}}</option>
+{{end}}</select></p>
+<p><input id="e-notify" type="checkbox" name="notify_email" value="1"{{if .Task.NotifyEmail}} checked{{end}}>
+<label for="e-notify">E-Mail-Erinnerung aktiv</label></p>
+<p class="form-buttons">
+<button type="submit">Speichern</button>
+<a class="button" href="/tasks/{{.Task.ID}}">Abbrechen</a>
+</p>
+</form>
+</main>
+<footer class="foot">Kronach</footer>
+</body>
+</html>

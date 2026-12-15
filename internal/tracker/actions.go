@@ -292,6 +292,9 @@ func (s *Store) UpdateTask(ctx context.Context, taskID int64, p TaskPatch, actor
 			}
 			t.RemindAt = remind
 		}
+		if p.NotifyEmail != nil {
+			t.NotifyEmail = *p.NotifyEmail
+		}
 		if p.ProjectID != nil && *p.ProjectID != t.ProjectID {
 			if ok, err := projectExists(ctx, tx, *p.ProjectID); err != nil {
 				return err
@@ -343,7 +346,8 @@ func (s *Store) UpdateTask(ctx context.Context, taskID int64, p TaskPatch, actor
 		assigneesChanged := !sameIDs(before.AssigneeIDs, t.AssigneeIDs)
 		otherChanged := contentChanged(before, t)
 		ownerChanged := before.OwnerID != t.OwnerID
-		if !assigneesChanged && !otherChanged && !ownerChanged {
+		flagChanged := before.NotifyEmail != t.NotifyEmail
+		if !assigneesChanged && !otherChanged && !ownerChanged && !flagChanged {
 			out = before
 			return nil
 		}
@@ -351,9 +355,9 @@ func (s *Store) UpdateTask(ctx context.Context, taskID int64, p TaskPatch, actor
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE tasks SET title = ?, description = ?, priority = ?, project_id = ?,
 				parent_id = ?, owner_id = ?, due_date = ?, remind_at = ?,
-				updated_at = ? WHERE id = ?`,
+				notify_email = ?, updated_at = ? WHERE id = ?`,
 			t.Title, t.Description, t.Priority, t.ProjectID, t.ParentID, t.OwnerID,
-			t.DueDate, t.RemindAt, now(), taskID); err != nil {
+			t.DueDate, t.RemindAt, t.NotifyEmail, now(), taskID); err != nil {
 			return err
 		}
 		if assigneesChanged {

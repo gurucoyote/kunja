@@ -46,4 +46,12 @@ state=$(curl -fsS -b "$JAR" "$API/tasks/1" | sed -n 's/.*"state":"\([^"]*\)".*/\
 [ "$state" = accepted ] || { echo "state=$state, want accepted"; exit 1; }
 [ "$(code "$API/tasks/1")" = 401 ] || { echo "unauthenticated request was not 401"; exit 1; }
 
+BASE="http://127.0.0.1:$PORT"
+[ "$(code "$BASE/")" = 303 ] || { echo "unauthenticated dashboard was not 303"; exit 1; }
+[ "$(code "$BASE/login")" = 200 ] || { echo "login page failed"; exit 1; }
+[ "$(code "$BASE/static/app.css")" = 200 ] || { echo "static css failed"; exit 1; }
+[ "$(code -b "$JAR" "$BASE/")" = 200 ] || { echo "dashboard failed"; exit 1; }
+curl -fsS -b "$JAR" "$BASE/" | grep -q "Haushalt" || { echo "dashboard missing project tab"; exit 1; }
+curl -fsSL -b "$JAR" -c "$JAR" "$BASE/tasks" -d "title=Webaufgabe&priority=2&project_id=1" | grep -q "Angelegt: Webaufgabe" || { echo "quick add failed"; exit 1; }
+
 echo "kronachd live battery ok"
