@@ -8,7 +8,7 @@ lines, so that a binary handed out carries what its licences ask for
     scripts/third-party-notices.py
 
 Modules sharing one licence text share one entry; the list of modules
-follows the text. 33 modules, 29 distinct licences.
+follows the text. 36 modules, 32 distinct licences.
 
 ## 1. LICENSE - 1 module(s)
 
@@ -96,6 +96,62 @@ SOFTWARE.
 
 ## 4. LICENSE - 1 module(s)
 
+- github.com/emersion/go-ical v0.0.0-20240127095438-fc1c9d8fb2b6: Copyright (c) 2020 Simon Ser
+
+```
+MIT License
+
+Copyright (c) 2020 Simon Ser
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## 5. LICENSE - 1 module(s)
+
+- github.com/emersion/go-webdav v0.7.0: Copyright (c) 2020 Simon Ser
+
+```
+The MIT License (MIT)
+
+Copyright (c) 2020 Simon Ser
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## 6. LICENSE - 1 module(s)
+
 - github.com/fsnotify/fsnotify v1.6.0: Copyright © 2012 The Go Authors. All rights reserved.; Copyright © fsnotify Authors. All rights reserved.
 
 ```
@@ -126,7 +182,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## 5. LICENSE - 1 module(s)
+## 7. LICENSE - 1 module(s)
 
 - github.com/google/go-querystring v1.1.0: Copyright (c) 2013 Google. All rights reserved.; copyright notice, this list of conditions and the following disclaimer
 
@@ -160,7 +216,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## 6. LICENSE - 1 module(s)
+## 8. LICENSE - 1 module(s)
 
 - github.com/google/uuid v1.6.0: Copyright (c) 2009,2014 Google Inc. All rights reserved.; copyright notice, this list of conditions and the following disclaimer
 
@@ -194,7 +250,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## 7. LICENSE - 1 module(s)
+## 9. LICENSE - 1 module(s)
 
 - github.com/hashicorp/hcl v1.0.0: copyright doctrines of fair use, fair dealing, or other equivalents.; copyright notices, patent notices, disclaimers of warranty, or limitations
 
@@ -554,7 +610,7 @@ Exhibit B - “Incompatible With Secondary Licenses” Notice
       the Mozilla Public License, v. 2.0.
 ```
 
-## 8. LICENSE - 1 module(s)
+## 10. LICENSE - 1 module(s)
 
 - github.com/kballard/go-shellquote v0.0.0-20180428030007-95032a82bc51: Copyright (C) 2014 Kevin Ballard
 
@@ -580,7 +636,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
 OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 9. LICENSE.md - 1 module(s)
+## 11. LICENSE.md - 1 module(s)
 
 - github.com/magiconair/properties v1.8.7: Copyright (c) 2013-2020, Frank Schroeder
 
@@ -611,7 +667,7 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## 10. LICENSE - 1 module(s)
+## 12. LICENSE - 1 module(s)
 
 - github.com/mark3labs/mcp-go v0.30.0: Copyright (c) 2024 Anthropic, PBC
 
@@ -639,7 +695,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## 11. LICENSE - 1 module(s)
+## 13. LICENSE - 1 module(s)
 
 - github.com/mattn/go-colorable v0.1.13: Copyright (c) 2016 Yasuhiro Matsumoto
 
@@ -667,7 +723,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## 12. LICENSE - 1 module(s)
+## 14. LICENSE - 1 module(s)
 
 - github.com/mattn/go-isatty v0.0.24: Copyright (c) Yasuhiro MATSUMOTO <mattn.jp@gmail.com
 
@@ -683,7 +739,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 13. LICENSE - 1 module(s)
+## 15. LICENSE - 1 module(s)
 
 - github.com/mgutz/ansi v0.0.0-20170206155736-9520e82c474b: Copyright (c) 2013 Mario L. Gutierrez
 
@@ -698,7 +754,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## 14. LICENSE - 1 module(s)
+## 16. LICENSE - 1 module(s)
 
 - github.com/mitchellh/mapstructure v1.5.0: Copyright (c) 2013 Mitchell Hashimoto
 
@@ -726,7 +782,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## 15. LICENSE - 1 module(s)
+## 17. LICENSE - 1 module(s)
 
 - github.com/pelletier/go-toml/v2 v2.1.0: Copyright (c) 2021 - 2023 Thomas Pelletier
 
@@ -755,7 +811,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## 16. LICENSE - 1 module(s)
+## 18. LICENSE - 1 module(s)
 
 - github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec: Copyright (c) 2012 The Go Authors. All rights reserved.; copyright notice, this list of conditions and the following disclaimer
 
@@ -789,7 +845,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## 17. LICENSE - 3 module(s)
+## 19. LICENSE - 3 module(s)
 
 - github.com/sagikazarmark/slog-shim v0.1.0: Copyright (c) 2009 The Go Authors. All rights reserved.; copyright notice, this list of conditions and the following disclaimer
 - golang.org/x/term v0.0.0-20210927222741-03fcf44c2211: Copyright (c) 2009 The Go Authors. All rights reserved.; copyright notice, this list of conditions and the following disclaimer
@@ -825,7 +881,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## 18. LICENSE.txt - 2 module(s)
+## 20. LICENSE.txt - 2 module(s)
 
 - github.com/spf13/afero v1.10.0
 - github.com/spf13/cobra v1.7.0
@@ -1007,7 +1063,7 @@ Apache License
       of your accepting any such warranty or additional liability.
 ```
 
-## 19. LICENSE - 2 module(s)
+## 21. LICENSE - 2 module(s)
 
 - github.com/spf13/cast v1.7.1: Copyright (c) 2014 Steve Francia
 - github.com/spf13/viper v1.17.0: Copyright (c) 2014 Steve Francia
@@ -1036,7 +1092,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## 20. LICENSE - 1 module(s)
+## 22. LICENSE - 1 module(s)
 
 - github.com/spf13/pflag v1.0.5: Copyright (c) 2012 Alex Ogier. All rights reserved.; Copyright (c) 2012 The Go Authors. All rights reserved.
 
@@ -1071,7 +1127,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## 21. LICENSE - 1 module(s)
+## 23. LICENSE - 1 module(s)
 
 - github.com/subosito/gotenv v1.6.0: Copyright (c) 2013 Alif Rachmawadi
 
@@ -1099,7 +1155,35 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## 22. LICENSE - 1 module(s)
+## 24. LICENSE - 1 module(s)
+
+- github.com/teambition/rrule-go v1.8.2: Copyright (c) 2017-2023 Teambition
+
+```
+MIT License
+
+Copyright (c) 2017-2023 Teambition
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## 25. LICENSE - 1 module(s)
 
 - github.com/yosida95/uritemplate/v3 v3.0.2: Copyright (C) 2016, Kohei YOSHIDA <https://yosida95.com/>. All rights reserved.
 
@@ -1131,7 +1215,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## 23. LICENSE - 1 module(s)
+## 26. LICENSE - 1 module(s)
 
 - golang.org/x/sys v0.49.0: Copyright 2009 The Go Authors.; copyright notice, this list of conditions and the following disclaimer
 
@@ -1165,7 +1249,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## 24. LICENSE - 1 module(s)
+## 27. LICENSE - 1 module(s)
 
 - gopkg.in/ini.v1 v1.67.0: Copyright 2014 Unknwon
 
@@ -1363,7 +1447,7 @@ third-party archives.
    limitations under the License.
 ```
 
-## 25. LICENSE - 1 module(s)
+## 28. LICENSE - 1 module(s)
 
 - gopkg.in/yaml.v3 v3.0.1: copyright staring in 2011 when the project was ported over:; Copyright (c) 2006-2010 Kirill Simonov
 
@@ -1419,7 +1503,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-## 26. LICENSE - 1 module(s)
+## 29. LICENSE - 1 module(s)
 
 - modernc.org/libc v1.80.1: Copyright (c) 2017 The Libc Authors. All rights reserved.; copyright notice, this list of conditions and the following disclaimer
 
@@ -1453,7 +1537,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## 27. LICENSE - 1 module(s)
+## 30. LICENSE - 1 module(s)
 
 - modernc.org/mathutil v1.7.1: Copyright (c) 2014 The mathutil Authors. All rights reserved.; copyright notice, this list of conditions and the following disclaimer
 
@@ -1487,7 +1571,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## 28. LICENSE - 1 module(s)
+## 31. LICENSE - 1 module(s)
 
 - modernc.org/memory v1.12.1: Copyright (c) 2017 The Memory Authors. All rights reserved.; copyright notice, this list of conditions and the following disclaimer
 
@@ -1521,7 +1605,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## 29. LICENSE - 1 module(s)
+## 32. LICENSE - 1 module(s)
 
 - modernc.org/sqlite v1.64.0: Copyright (c) 2017 The Sqlite Authors. All rights reserved.
 

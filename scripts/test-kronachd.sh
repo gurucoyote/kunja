@@ -8,7 +8,7 @@ PORT=${KRONACH_TEST_PORT:-18089}
 DB=$(mktemp -d)/kronach.db
 LOG=$(mktemp)
 
-"$BIN" --addr "127.0.0.1:$PORT" --db "$DB" >"$LOG" 2>&1 &
+CALDAV_BASE_URL= CALDAV_USERNAME= CALDAV_PASSWORD= "$BIN" --addr "127.0.0.1:$PORT" --db "$DB" >"$LOG" 2>&1 &
 PID=$!
 cleanup() {
 	kill "$PID" 2>/dev/null || true
@@ -57,5 +57,11 @@ curl -fsS -b "$JAR" "$API/tasks?view=recent" | grep -q "Testaufgabe" || { echo "
 curl -fsS -b "$JAR" "$BASE/recent" | grep -q "Kürzlich" || { echo "recent page failed"; exit 1; }
 [ "$(code -X POST "$API/tasks" -b "$JAR" -d '{"project_id":1,"title":"Mit Mail","assignee_ids":[1],"notify_email":true}')" = 201 ] || { echo "notify flag create failed"; exit 1; }
 curl -fsS -b "$JAR" "$API/tasks/3" | grep -q '"notify_email":true' || { echo "notify flag not persisted"; exit 1; }
+
+[ "$(code "$API/calendar/calendars")" = 401 ] || { echo "unauthenticated calendar was not 401"; exit 1; }
+[ "$(code -b "$JAR" "$API/calendar/calendars")" = 503 ] || { echo "unconfigured calendar was not 503"; exit 1; }
+curl -sS -b "$JAR" "$API/calendar/calendars" | grep -q "not configured" || { echo "missing not configured message"; exit 1; }
+[ "$(code -b "$JAR" "$BASE/calendar")" = 200 ] || { echo "calendar page failed"; exit 1; }
+curl -fsS -b "$JAR" "$BASE/calendar" | grep -q "nicht konfiguriert" || { echo "calendar page missing unconfigured text"; exit 1; }
 
 echo "kronachd live battery ok"

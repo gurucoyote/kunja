@@ -15,7 +15,7 @@
 <nav aria-label="Projekte" class="projects">
 <a href="/recent"{{if .AllCurrent}} aria-current="page"{{end}}>Alle ({{.TotalCount}})</a>
 {{range .Tabs}}<a href="/recent?project={{.ID}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}} ({{.Count}})</a>
-{{end}}<a href="/">Aufgaben</a><a href="/recent" aria-current="page">Kürzlich</a></nav>
+{{end}}<a href="/">Aufgaben</a><a href="/recent" aria-current="page">Kürzlich</a><a href="/calendar">Kalender</a></nav>
 <main>
 <h1>Kürzlich</h1>
 {{if .Message}}<p class="status" role="status" aria-live="polite">{{.Message}}</p>{{end}}

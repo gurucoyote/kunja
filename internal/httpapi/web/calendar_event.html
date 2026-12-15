@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kronach - Termin bearbeiten</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+<span class="app">Kronach</span>
+<span class="context">Termin</span>
+<form method="post" action="/logout" class="logout"><button type="submit">Abmelden</button></form>
+</header>
+<main>
+<p><a href="/calendar?calendar={{urlquery .Calendar}}">Zurück zum Kalender</a></p>
+<h1>Termin bearbeiten</h1>
+{{if .Message}}<p class="status" role="status" aria-live="polite">{{.Message}}</p>{{end}}
+{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+{{if .Configured}}
+<form method="post" action="/calendar/event" class="edit-form">
+<input type="hidden" name="calendar" value="{{.Calendar}}">
+<input type="hidden" name="uid" value="{{.UID}}">
+<p><label for="e-summary">Titel</label>
+<input id="e-summary" name="summary" type="text" required value="{{.Summary}}"></p>
+<p><label for="e-date">Datum</label>
+<input id="e-date" name="date" type="date" required value="{{.Date}}"></p>
+<p><label for="e-start">Von</label>
+<input id="e-start" name="start_time" type="time" value="{{.StartTime}}"></p>
+<p><label for="e-end">Bis</label>
+<input id="e-end" name="end_time" type="time" value="{{.EndTime}}"></p>
+<p><input id="e-allday" name="all_day" type="checkbox" value="1"{{if .AllDay}} checked{{end}}>
+<label for="e-allday">Ganztägig</label></p>
+<p><label for="e-location">Ort</label>
+<input id="e-location" name="location" type="text" value="{{.Location}}"></p>
+<p><label for="e-description">Beschreibung</label>
+<textarea id="e-description" name="description" rows="3">{{.Description}}</textarea></p>
+<p class="form-buttons">
+<button type="submit">Speichern</button>
+<a class="button" href="/calendar?calendar={{urlquery .Calendar}}">Abbrechen</a>
+</p>
+</form>
+<form method="post" action="/calendar/event/delete">
+<input type="hidden" name="calendar" value="{{.Calendar}}">
+<input type="hidden" name="uid" value="{{.UID}}">
+<p><button type="submit">Löschen</button></p>
+</form>
+{{end}}
+</main>
+<footer class="foot">Kronach</footer>
+</body>
+</html>

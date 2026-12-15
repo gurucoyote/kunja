@@ -31,6 +31,12 @@ man mit `--smtp-host` und `--smtp-from` oder den Umgebungsvariablen
 `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` und `SMTP_FROM`.
 Ohne diese Angaben geht keine Mail hinaus.
 
+Der Kalender ist optional und wird über die Umgebungsvariablen
+`CALDAV_BASE_URL`, `CALDAV_USERNAME` und `CALDAV_PASSWORD` am Server aktiviert;
+ohne sie melden die Kalender-Endpunkte ausdrücklich „not configured". Die
+Zugangsdaten bleiben auf dem Server, Clients sprechen nur die HTTP-API
+(`/api/calendar/...`).
+
 Alle Endpunkte stehen in `docs/design/tracker-server.md`.
 
 ## Prüfen

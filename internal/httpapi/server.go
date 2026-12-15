@@ -27,6 +27,9 @@ type Server struct {
 	SessionTTL    time.Duration
 	// Now lets tests control the date used for views and sorting.
 	Now func() time.Time
+	// Calendar is nil when CalDAV is not configured; the calendar
+	// endpoints then answer with an explicit not-configured state.
+	Calendar CalendarBackend
 }
 
 // New returns a server with production defaults.
@@ -75,6 +78,12 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/tasks/{id}/reopen", s.authed(s.action("reopen")))
 	mux.Handle("POST /api/tasks/{id}/discard", s.authed(s.action("discard")))
 
+	mux.Handle("GET /api/calendar/calendars", s.authed(s.handleCalendarList))
+	mux.Handle("GET /api/calendar/events", s.authed(s.handleCalendarEvents))
+	mux.Handle("POST /api/calendar/events", s.authed(s.handleCalendarCreate))
+	mux.Handle("PATCH /api/calendar/events/{uid}", s.authed(s.handleCalendarUpdate))
+	mux.Handle("DELETE /api/calendar/events/{uid}", s.authed(s.handleCalendarDelete))
+
 	static, err := webStatic()
 	if err != nil {
 		log.Printf("web assets: %v", err)
@@ -86,6 +95,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /logout", s.webLogout)
 	mux.HandleFunc("GET /{$}", s.webDashboard)
 	mux.HandleFunc("GET /recent", s.webRecent)
+	mux.HandleFunc("GET /calendar", s.webCalendar)
+	mux.HandleFunc("POST /calendar/events", s.webCalendarCreate)
+	mux.HandleFunc("GET /calendar/event", s.webCalendarEvent)
+	mux.HandleFunc("POST /calendar/event", s.webCalendarUpdate)
+	mux.HandleFunc("POST /calendar/event/delete", s.webCalendarDelete)
 	mux.HandleFunc("POST /tasks", s.webQuickAdd)
 	mux.HandleFunc("GET /tasks/{id}/menu", s.webMenu)
 	mux.HandleFunc("GET /tasks/{id}/edit", s.webEditPage)

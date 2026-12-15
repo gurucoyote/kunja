@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"kronach/internal/caldav"
 	"kronach/internal/httpapi"
 	"kronach/internal/notify"
 	"kronach/internal/tracker"
@@ -38,6 +39,12 @@ func main() {
 
 	server := httpapi.New(store)
 	server.SecureCookies = *secure
+	if cfg, err := caldav.FromEnv(os.Getenv); err == nil {
+		server.Calendar = caldav.NewLazyClient(cfg)
+		log.Printf("calendar enabled via %s", cfg.BaseURL)
+	} else {
+		log.Printf("calendar disabled: %v", err)
+	}
 
 	httpServer := &http.Server{
 		Addr:              *addr,

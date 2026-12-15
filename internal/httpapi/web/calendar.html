@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kronach - Kalender</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+<span class="app">Kronach</span>
+<span class="context">{{if .Calendar}}{{.Calendar}}{{else}}Kalender{{end}}</span>
+<form method="post" action="/logout" class="logout"><button type="submit">Abmelden</button></form>
+</header>
+<nav aria-label="Bereiche" class="projects">
+<a href="/">Aufgaben</a>
+<a href="/recent">Kürzlich</a>
+<a href="/calendar"{{if and .Configured .AllCalendars}} aria-current="page"{{end}}>Kalender</a>
+</nav>
+<main>
+<h1>Kalender</h1>
+<p class="status" role="status" aria-live="polite">{{.Message}}</p>
+{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+{{if not .Configured}}
+<p class="empty">Kalender ist nicht konfiguriert.</p>
+{{else}}
+<nav aria-label="Kalender" class="projects">
+{{range .Calendars}}<a href="/calendar?calendar={{urlquery .Name}}"{{if .Current}} aria-current="page"{{end}}>{{.Name}}</a>
+{{end}}</nav>
+<nav aria-label="Woche" class="projects">
+<a href="/calendar?calendar={{urlquery .Calendar}}&amp;from={{.PrevFrom}}">Vorherige Woche</a>
+<a href="/calendar?calendar={{urlquery .Calendar}}">Heute</a>
+<a href="/calendar?calendar={{urlquery .Calendar}}&amp;from={{.NextFrom}}">Nächste Woche</a>
+</nav>
+
+<form method="post" action="/calendar/events" class="edit-form">
+<input type="hidden" name="calendar" value="{{.Calendar}}">
+<h2>Neuer Termin</h2>
+<p><label for="c-summary">Titel</label>
+<input id="c-summary" name="summary" type="text" required></p>
+<p><label for="c-date">Datum</label>
+<input id="c-date" name="date" type="date" required></p>
+<p><label for="c-start">Von</label>
+<input id="c-start" name="start_time" type="time"></p>
+<p><label for="c-end">Bis</label>
+<input id="c-end" name="end_time" type="time"></p>
+<p><input id="c-allday" name="all_day" type="checkbox" value="1">
+<label for="c-allday">Ganztägig</label></p>
+<p><label for="c-location">Ort</label>
+<input id="c-location" name="location" type="text"></p>
+<p><label for="c-description">Beschreibung</label>
+<textarea id="c-description" name="description" rows="3"></textarea></p>
+<p class="form-buttons">
+<button type="submit">Speichern</button>
+<a class="button" href="/calendar?calendar={{urlquery .Calendar}}">Abbrechen</a>
+</p>
+</form>
+
+{{range .Days}}
+<section class="calendar-day">
+<h2>{{.Date}}</h2>
+{{if .Events}}
+<ul class="events">
+{{range .Events}}
+<li><a class="event-row" href="/calendar/event?calendar={{urlquery .Calendar}}&amp;uid={{urlquery .UID}}" aria-label="{{.AriaLabel}}">
+<span class="title">{{.Summary}}</span>
+<span class="meta" aria-hidden="true"><span class="time">{{.TimeLabel}}</span>{{if .Location}}<span class="location">{{.Location}}</span>{{end}}</span>
+</a></li>
+{{end}}
+</ul>
+{{else}}
+<p class="empty">keine Termine</p>
+{{end}}
+</section>
+{{end}}
+{{end}}
+</main>
+<footer class="foot">Kronach</footer>
+</body>
+</html>

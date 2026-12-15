@@ -15,7 +15,7 @@
 <nav aria-label="Projekte" class="projects">
 <a href="{{.BasePath}}"{{if .AllCurrent}} aria-current="page"{{end}}>Alle ({{.TotalCount}})</a>
 {{range .Tabs}}<a href="{{$.BasePath}}?project={{.ID}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}} ({{.Count}})</a>
-{{end}}<a href="/recent">Kürzlich</a></nav>
+{{end}}<a href="/recent">Kürzlich</a><a href="/calendar">Kalender</a></nav>
 <main>
 <form class="quick-add" method="post" action="/tasks">
 <input type="hidden" name="project_id" value="{{.QuickProjectID}}">

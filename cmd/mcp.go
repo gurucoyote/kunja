@@ -80,6 +80,7 @@ func buildMCPServer() *server.MCPServer {
 
 	// Register simple diagnostic tools that are not backed by Cobra.
 	registerBuiltinTools(s)
+	registerCalendarTools(s)
 
 	// ------------------------------------------------------------------
 	// Native MCP “list” tool (no Cobra dependency)

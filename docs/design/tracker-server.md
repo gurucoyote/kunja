@@ -357,7 +357,7 @@ assignee list; a configurable number would contradict that rule.
 
 ## Calendar
 
-Status: decided 2026-12-14, implementation open (ticket kronach-3q6).
+Status: decided 2026-12-14, implemented (ticket kronach-3q6).
 
 The CalDAV access from lait (`internal/caldav`) moves into kronach as a full
 calendar client: viewing, creating, editing and deleting events, so a
