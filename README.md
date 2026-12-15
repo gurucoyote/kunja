@@ -130,6 +130,18 @@ JSON statt SQL-Dump: eine Zeile pro Tabelle, versioniert und unabhängig von
 SQLite-Dialekten; der Import läuft in einer Transaktion und ist damit
 einfacher abzusichern als ausgeführtes SQL.
 
+## Projektstandards und CI
+
+- `.github/workflows/ci.yml` prüft Build, Vet und Tests auf Linux und Windows,
+  den Lint-Job (gofmt, go fix, tidy, staticcheck, govulncheck) und die
+  Live-Battery.
+- `scripts/check-all.sh` ist das lokale Gate: gofmt, go fix, tidy, Build,
+  Windows-Build, Vet, Tests, Race, staticcheck, govulncheck, Lizenzprüfung,
+  Binaries und Live-Battery.
+- Code, Bezeichner, Flags, Fehlertexte und Commits sind englisch; deutsch sind
+  die UI-Beschriftungen, E-Mail-Texte und die Dokumentation für Martin.
+- AGENTS.md beschreibt Arbeitsweise, Tests, Tickets, Git und Session-Abschluss.
+
 ## Prüfen
 
     scripts/check-all.sh
@@ -149,9 +161,10 @@ gebaute `khd`.
 - `api/`, `adapter/`, `internal/core`, `internal/service`, `pkg/`:
   alter Vikunja-Client, nur noch Referenz.
 - `docs/design/`: Design-Dokumente.
+- `.github/workflows/ci.yml`: Linux-/Windows-Tests, Lint und Live-Battery.
 
 ## Sprache
 
-Code, Bezeichner, Kommentare und Fehlermeldungen sind englisch. Inhalte
-(README, Design-Dokumente, Commit-Nachrichten) dürfen deutsch sein, mit echten
-Umlauten.
+Code, Bezeichner, Flags, Kommentare, Fehlermeldungen und Commit-Nachrichten
+sind englisch. Deutsch sind die UI-Beschriftungen, E-Mail-Texte und die
+Dokumentation für Martin, mit echten Umlauten.

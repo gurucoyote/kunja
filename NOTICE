@@ -12,7 +12,6 @@ No module is modified.
 
 Apache License, Version 2.0
     github.com/mark3labs/mcp-go v0.30.0
-    golang.org/x/term
         The module's NOTICE file, if any, is copied verbatim into
         THIRD_PARTY_NOTICES.md.
 

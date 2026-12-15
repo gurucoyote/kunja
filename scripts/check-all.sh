@@ -25,8 +25,21 @@ if [ -n "$fixdiff" ]; then
 	exit 1
 fi
 
+echo "== go mod tidy"
+if ! tidy=$(go mod tidy -diff 2>&1); then
+	echo "$tidy"
+	exit 1
+fi
+if [ -n "$tidy" ]; then
+	echo "$tidy"
+	exit 1
+fi
+
 echo "== go build"
 go build ./...
+
+echo "== windows build"
+GOOS=windows GOARCH=amd64 go build ./...
 
 echo "== go vet"
 go vet ./...

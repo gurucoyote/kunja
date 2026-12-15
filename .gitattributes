@@ -1,3 +1,11 @@
+# Line endings: CI and tests compare outputs across Linux and Windows, so a
+# checkout must produce the same bytes on both.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
 
 # Use bd merge for beads JSONL files
 .beads/issues.jsonl merge=beads

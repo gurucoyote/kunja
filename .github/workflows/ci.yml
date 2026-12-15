@@ -1,0 +1,123 @@
+# Build and test on the platforms kronach claims to run on: Linux and Windows.
+# macOS is not in the matrix (same decision as kuhl): nobody here has a Mac, so
+# a red macOS job could only be guessed at.
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache: true
+
+      - name: Build
+        run: go build ./...
+
+      - name: Vet
+        run: go vet ./...
+
+      # The race detector needs a C toolchain: present on the Linux runner,
+      # not on Windows. check-all.sh runs the same race gate locally.
+      - name: Test (race)
+        if: runner.os == 'Linux'
+        run: go test -race -count=1 ./...
+
+      - name: Test
+        if: runner.os != 'Linux'
+        run: go test -count=1 ./...
+
+      - name: Show what ran
+        run: go version
+
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache: true
+
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "unformatted files:"
+            echo "$unformatted"
+            for f in $unformatted; do gofmt -d "$f" | head -40; done
+            exit 1
+          fi
+
+      - name: go fix
+        run: |
+          if ! out=$(go fix -diff ./... 2>&1); then
+            echo "$out"
+            exit 1
+          fi
+          if [ -n "$out" ]; then
+            echo "$out"
+            exit 1
+          fi
+
+      - name: vet
+        run: go vet ./...
+
+      - name: tidy
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+
+      - name: staticcheck
+        run: |
+          if ! out=$(go run honnef.co/go/tools/cmd/staticcheck@latest ./... 2>&1); then
+            echo "$out"
+            exit 1
+          fi
+          if [ -n "$out" ]; then
+            echo "$out"
+            exit 1
+          fi
+
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  battery:
+    name: live battery
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache: true
+
+      - name: Build binaries and run live battery
+        run: |
+          ./scripts/build.sh
+          ./scripts/test-kronachd.sh ./khd
