@@ -3,10 +3,8 @@
 Kronach ist ein kleiner Aufgaben-Tracker für wenige Nutzer: Go, SQLite, eine
 HTTP-API, ein Server-Binary (`khd`) und ein CLI-Binary (`kh`).
 
-Der frühere Vikunja-Client liegt nur noch als Referenz unter `api/`,
-`adapter/`, `internal/core`, `internal/service` und `pkg/`. Die neue Linie ist
-der Tracker unter `internal/tracker` und `internal/httpapi`, die CLI unter
-`cmd/`; Design und Regeln stehen in `docs/design/tracker-server.md`.
+Die Linie ist der Tracker unter `internal/tracker` und `internal/httpapi`, die
+CLI unter `cmd/`; Design und Regeln stehen in `docs/design/tracker-server.md`.
 
 ## Bauen
 
@@ -160,8 +158,6 @@ gebaute `khd`.
 - `cmd/kronachd`: Server-Binary `khd` (Konfigurationsdatei, Signal-Handling,
   Exit-Codes).
 - `cmd/`: neue CLI und MCP-Tools auf der HTTP-API.
-- `api/`, `adapter/`, `internal/core`, `internal/service`, `pkg/`:
-  alter Vikunja-Client, nur noch Referenz.
 - `docs/design/`: Design-Dokumente.
 - `.github/workflows/ci.yml`: Linux-/Windows-Tests, Lint und Live-Battery.
 

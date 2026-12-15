@@ -10,10 +10,8 @@ Martin are German. **UI labels are the explicit exception:** user-facing web
 labels, email notification text and German documents may be German. Internal
 names and flags never become German.
 
-The new CLI lives in `cmd/` and talks only to the HTTP API. The old Vikunja
-client remains as reference under `api/`, `adapter/`, `internal/core`,
-`internal/service` and `pkg/`. New features go into `internal/tracker` and
-`internal/httpapi`.
+The new CLI lives in `cmd/` and talks only to the HTTP API. New features go
+into `internal/tracker` and `internal/httpapi`.
 
 ## Project layout
 
@@ -28,8 +26,6 @@ client remains as reference under `api/`, `adapter/`, `internal/core`,
   triggers.
 - `cmd/kronachd/`: server binary `khd`.
 - `cmd/`: CLI binary `kh` and MCP tools on the HTTP API.
-- `api/`, `adapter/`, `internal/core`, `internal/service`, `pkg/`: legacy
-  Vikunja client, reference only. Do not add features there.
 - `.github/workflows/ci.yml`: Linux + Windows tests, lint job, live battery.
 - `scripts/build.sh`: builds `kh` and `khd` into the repo root.
 - `scripts/check-all.sh`: the full local gate (gofmt, go fix, tidy, build,
@@ -83,8 +79,8 @@ gate: CI runs it and requires no diff in `go.mod`/`go.sum`.
   project tab and per task row, row-local action menu, explicit Save/Cancel,
   no project name "Kronach" anywhere in the UI. Keep the screenreader rules in
   `internal/httpapi` tests when touching templates or CSS.
-- Never hardcode the old Vikunja base URL; configuration comes from flags,
-  environment or config file.
+- Never hardcode a base URL; configuration comes from flags, environment or
+  config file.
 
 ## Tests
 
