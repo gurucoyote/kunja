@@ -47,6 +47,21 @@ func parseCalendarDate(raw string) (time.Time, error) {
 	return parsed, nil
 }
 
+// parseCalendarMoment accepts a bare date or a local date-time; the bool
+// reports a bare date (which keeps the inclusive end-of-day behaviour).
+func parseCalendarMoment(raw string) (time.Time, bool, error) {
+	for _, layout := range []string{time.RFC3339, "2006-01-02 15:04", "2006-01-02T15:04"} {
+		if parsed, err := time.ParseInLocation(layout, raw, time.Local); err == nil {
+			return parsed, false, nil
+		}
+	}
+	parsed, err := time.ParseInLocation(tracker.DateLayout, raw, time.Local)
+	if err != nil {
+		return time.Time{}, false, errors.New("date must be YYYY-MM-DD or YYYY-MM-DD HH:MM")
+	}
+	return parsed, true, nil
+}
+
 func (s *Server) defaultCalendarName(ctx context.Context, backend CalendarBackend) (string, error) {
 	cals, err := backend.ListCalendars(ctx)
 	if err != nil {
@@ -86,27 +101,32 @@ func (s *Server) handleCalendarEvents(w http.ResponseWriter, r *http.Request, _ 
 	q := r.URL.Query()
 	now := s.Now().In(time.Local)
 	from := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
-	toDate := from.AddDate(0, 0, 7)
+	end := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local).AddDate(0, 0, 8)
 	if raw := q.Get("from"); raw != "" {
-		from, err = parseCalendarDate(raw)
+		from, _, err = parseCalendarMoment(raw)
 		if err != nil {
 			writeError(w, tracker.ErrInvalid)
 			return
 		}
-		toDate = from.AddDate(0, 0, 7)
+		day := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, time.Local)
+		end = day.AddDate(0, 0, 8)
 	}
 	if raw := q.Get("to"); raw != "" {
-		toDate, err = parseCalendarDate(raw)
+		toDate, dateOnly, err := parseCalendarMoment(raw)
 		if err != nil {
 			writeError(w, tracker.ErrInvalid)
 			return
 		}
+		if dateOnly {
+			end = toDate.AddDate(0, 0, 1)
+		} else {
+			end = toDate
+		}
 	}
-	if toDate.Before(from) {
+	if end.Before(from) {
 		writeError(w, tracker.ErrInvalid)
 		return
 	}
-	end := toDate.AddDate(0, 0, 1)
 
 	calendarName := q.Get("calendar")
 	if calendarName == "" {

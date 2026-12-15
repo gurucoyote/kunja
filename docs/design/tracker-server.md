@@ -371,8 +371,9 @@ planning and scheduling next to the tasks.
   on both sides), including the mutation paths (create, update, delete).
 - API behind the normal auth (session cookie or bearer token):
   `GET /api/calendar/calendars`,
-  `GET /api/calendar/events?from=YYYY-MM-DD&to=YYYY-MM-DD&calendar=<name>`
-  (default today to seven days ahead; local times),
+  `GET /api/calendar/events?from=YYYY-MM-DD&to=YYYY-MM-DD&calendar=<name>` (dates
+  as `YYYY-MM-DD` or local `YYYY-MM-DD HH:MM`; default today to seven days
+  ahead; local times),
   `POST /api/calendar/events`, `PATCH /api/calendar/events/{uid}`,
   `DELETE /api/calendar/events/{uid}`.
 - Without configuration the endpoints answer with an explicit "calendar is
@@ -386,6 +387,4 @@ planning and scheduling next to the tasks.
 
 ## Later
 
-- CLI commands on the new API
-- MCP tools
 - optional labels

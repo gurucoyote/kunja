@@ -58,6 +58,34 @@ curl -fsS -b "$JAR" "$BASE/recent" | grep -q "Kürzlich" || { echo "recent page 
 [ "$(code -X POST "$API/tasks" -b "$JAR" -d '{"project_id":1,"title":"Mit Mail","assignee_ids":[1],"notify_email":true}')" = 201 ] || { echo "notify flag create failed"; exit 1; }
 curl -fsS -b "$JAR" "$API/tasks/3" | grep -q '"notify_email":true' || { echo "notify flag not persisted"; exit 1; }
 
+# CLI against the same live server; use a throwaway config directory.
+CLI=./kronach
+[ -x "$CLI" ] || { echo "kronach CLI binary missing"; exit 1; }
+OLD_XDG=${XDG_CONFIG_HOME:-}
+XDG_CONFIG_HOME=$(mktemp -d)
+export XDG_CONFIG_HOME
+"$CLI" --script login martin@example.org start-passwort-1 --baseurl "$BASE" >/dev/null || { echo "cli login failed"; exit 1; }
+"$CLI" --script projects | grep -q "Haushalt" || { echo "cli projects failed"; exit 1; }
+"$CLI" --script list --all | grep -q "Testaufgabe" || { echo "cli list --all failed"; exit 1; }
+cli_out=$("$CLI" --script new "CLI-Aufgabe" --project 1 --due 2026-12-20 --assignee Martin) || { echo "cli new failed"; exit 1; }
+echo "$cli_out" | grep -q "Created task" || { echo "cli new output: $cli_out"; exit 1; }
+CLI_ID=$(echo "$cli_out" | sed -n 's/.*#\([0-9][0-9]*\).*/\1/p')
+[ -n "$CLI_ID" ] || { echo "cli task id missing"; exit 1; }
+"$CLI" --script start "$CLI_ID" | grep -q "in_progress" || { echo "cli start failed"; exit 1; }
+"$CLI" --script finish "$CLI_ID" | grep -q "accepted" || { echo "cli finish failed"; exit 1; }
+"$CLI" --script edit "$CLI_ID" --title "CLI-Aufgabe neu" | grep -q "in_progress" || { echo "cli edit did not withdraw approval"; exit 1; }
+"$CLI" --script finish "$CLI_ID" | grep -q "accepted" || { echo "cli second finish failed"; exit 1; }
+"$CLI" --script comment "$CLI_ID" "Notiz aus dem CLI-Test" | grep -q "Comment added" || { echo "cli comment failed"; exit 1; }
+"$CLI" --script events "$CLI_ID" | grep -q "Notiz aus dem CLI-Test" || { echo "cli events failed"; exit 1; }
+"$CLI" --script reject "$CLI_ID" --reason "nicht fertig" | grep -q "in_progress" || { echo "cli reject failed"; exit 1; }
+"$CLI" --script discard "$CLI_ID" --reason "Test beendet" | grep -q "discarded" || { echo "cli discard failed"; exit 1; }
+"$CLI" --script show "$CLI_ID" --verbose | grep -q '"state": "discarded"' || { echo "cli show failed"; exit 1; }
+if "$CLI" --script calendar calendars 2>/tmp/kronach-cli-cal.err; then
+	echo "cli calendar should fail while unconfigured"; exit 1
+fi
+grep -q "not configured" /tmp/kronach-cli-cal.err || { echo "cli calendar missing not configured error"; cat /tmp/kronach-cli-cal.err; exit 1; }
+if [ -n "$OLD_XDG" ]; then XDG_CONFIG_HOME=$OLD_XDG; else unset XDG_CONFIG_HOME; fi
+
 [ "$(code "$API/calendar/calendars")" = 401 ] || { echo "unauthenticated calendar was not 401"; exit 1; }
 [ "$(code -b "$JAR" "$API/calendar/calendars")" = 503 ] || { echo "unconfigured calendar was not 503"; exit 1; }
 curl -sS -b "$JAR" "$API/calendar/calendars" | grep -q "not configured" || { echo "missing not configured message"; exit 1; }

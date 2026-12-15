@@ -57,6 +57,9 @@ func Execute() {
 	// enter continuous loop for further commands
 	for {
 		input := GetUserInput()
+		if strings.TrimSpace(input) == "" {
+			return
+		}
 		args := strings.Fields(input)
 		rootCmd.SetArgs(args)
 		if err := rootCmd.Execute(); err != nil {

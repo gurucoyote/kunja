@@ -1,47 +1,97 @@
 package cmd
 
 import (
+	"encoding/json"
 	"fmt"
-	"kronach/api"
-	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
 )
 
-var projectNewCmd = &cobra.Command{
-	Use:   "project-new [NAME]",
-	Short: "Create a new project (arg NAME)",
-	Args:  cobra.MinimumNArgs(1),
+var projectsCmd = &cobra.Command{
+	Use:   "projects",
+	Short: "List projects",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		name := strings.Join(args, " ")
-		svc := getServices(cmd)
-		p, err := svc.Project.CreateProject(cmd.Context(), api.Project{Title: name})
+		c, err := currentTrackerClient()
 		if err != nil {
 			return err
 		}
-		fmt.Printf("Project created: %d – %s\n", p.ID, p.Title)
+		archived, _ := cmd.Flags().GetBool("archived")
+		projects, err := c.projects(cmd.Context(), archived)
+		if err != nil {
+			return err
+		}
+		if Verbose {
+			raw, _ := json.MarshalIndent(projects, "", "  ")
+			fmt.Println(string(raw))
+			return nil
+		}
+		for _, p := range projects {
+			line := fmt.Sprintf("#%d  %s", p.ID, p.Title)
+			if p.Archived {
+				line += "  [archived]"
+			}
+			fmt.Println(line)
+		}
 		return nil
 	},
 }
 
-var projectDelCmd = &cobra.Command{
-	Use:         "project-del [ID]",
-	Short:       "Delete a project",
-	Annotations: map[string]string{"skip_mcp": "true"},
-	Args:        cobra.ExactArgs(1),
+var projectNewCmd = &cobra.Command{
+	Use:   "project-new TITLE...",
+	Short: "Create a new project",
+	Args:  cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		id, _ := strconv.Atoi(args[0])
-		svc := getServices(cmd)
-		if _, err := svc.Project.DeleteProject(cmd.Context(), id); err != nil {
+		title := strings.TrimSpace(strings.Join(args, " "))
+		if title == "" {
+			return fmt.Errorf("project title is required")
+		}
+		c, err := currentTrackerClient()
+		if err != nil {
 			return err
 		}
-		fmt.Println("Project deleted.")
+		description, _ := cmd.Flags().GetString("description")
+		p, err := c.createProject(cmd.Context(), title, description)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Created project #%d: %s\n", p.ID, p.Title)
 		return nil
 	},
+}
+
+func archiveCommand(use, short string, archived bool) *cobra.Command {
+	return &cobra.Command{
+		Use:   use + " PROJECT_ID",
+		Short: short,
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			id, err := parseIDArg(args[0])
+			if err != nil {
+				return err
+			}
+			c, err := currentTrackerClient()
+			if err != nil {
+				return err
+			}
+			if err := c.setProjectArchived(cmd.Context(), id, archived); err != nil {
+				return err
+			}
+			state := "archived"
+			if !archived {
+				state = "unarchived"
+			}
+			fmt.Printf("Project #%d %s\n", id, state)
+			return nil
+		},
+	}
 }
 
 func init() {
-	rootCmd.AddCommand(projectNewCmd)
-	rootCmd.AddCommand(projectDelCmd)
+	projectsCmd.Flags().Bool("archived", false, "include archived projects")
+	projectNewCmd.Flags().String("description", "", "project description")
+	rootCmd.AddCommand(projectsCmd, projectNewCmd,
+		archiveCommand("project-archive", "Archive a project", true),
+		archiveCommand("project-unarchive", "Unarchive a project", false),
+	)
 }

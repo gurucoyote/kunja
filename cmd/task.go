@@ -1,245 +1,476 @@
 package cmd
 
 import (
-	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
-	"kronach/api"
 	"sort"
-	"strconv"
 	"strings"
-	"text/tabwriter"
-	"time"
 
-	"github.com/AlecAivazis/survey/v2" // Import the survey library
 	"github.com/spf13/cobra"
-	"github.com/spf13/viper"
 )
 
-var newCmd = &cobra.Command{
-	Use:   "new",
-	Short: "Create a new task in a project (--project) with optional --due",
-	Long:  `Create a new task using the provided title and due date.`,
-	RunE: func(cmd *cobra.Command, args []string) error {
-		title := strings.Join(args, " ")
-		svc := getServices(cmd)
-		due, _ := cmd.Flags().GetString("due")
-
-		projectId := viper.GetInt("project")
-		if projectId == 0 {
-			projects, err := svc.Project.GetAllProjects(cmd.Context())
-			if err != nil {
-				fmt.Println("Error retrieving projects:", err)
-				return err
-			}
-			var options []string
-			for _, p := range projects {
-				options = append(options, fmt.Sprintf("%d: %s", p.ID, p.Title))
-			}
-			var selected string
-			prompt := &survey.Select{
-				Message: "Select project:",
-				Options: options,
-			}
-			if err := survey.AskOne(prompt, &selected); err != nil {
-				fmt.Println("Project selection cancelled")
-				return fmt.Errorf("project selection cancelled")
-			}
-			parts := strings.SplitN(selected, ":", 2)
-			projectId, _ = strconv.Atoi(strings.TrimSpace(parts[0]))
-		}
-
-		msg, err := createTaskSimple(cmd.Context(), svc, title, due, projectId)
-		if err != nil {
-			fmt.Println("Error creating task:", err)
-			return err
-		}
-		fmt.Println(msg)
-		return nil
-	},
+func priorityValue(s string) (int, error) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "1", "high", "hoch":
+		return 1, nil
+	case "2", "normal", "":
+		return 2, nil
+	case "3", "low", "niedrig":
+		return 3, nil
+	default:
+		return 0, fmt.Errorf("invalid priority %q (high, normal, low or 1-3)", s)
+	}
 }
 
-var doneCmd = &cobra.Command{
-	Use:   "done [TASK_ID...]",
-	Short: "Toggle the done status of one or more tasks",
-	Long:  `Toggle the done status of the specified task IDs. If no IDs are provided an interactive multi-select is shown.`,
+func priorityLabel(p int) string {
+	switch p {
+	case 1:
+		return "high"
+	case 3:
+		return "low"
+	default:
+		return "normal"
+	}
+}
+
+func userLabel(id int64, users map[int64]apiUser) string {
+	if u, ok := users[id]; ok {
+		return fmt.Sprintf("%s (#%d)", u.Name, id)
+	}
+	return fmt.Sprintf("#%d", id)
+}
+
+func loadUsers(cmd *cobra.Command, c *trackerClient) map[int64]apiUser {
+	out := map[int64]apiUser{}
+	users, err := c.users(cmd.Context())
+	if err != nil {
+		return out
+	}
+	for _, u := range users {
+		out[u.ID] = u
+	}
+	return out
+}
+
+func loadProjects(cmd *cobra.Command, c *trackerClient) map[int64]apiProject {
+	out := map[int64]apiProject{}
+	projects, err := c.projects(cmd.Context(), true)
+	if err != nil {
+		return out
+	}
+	for _, p := range projects {
+		out[p.ID] = p
+	}
+	return out
+}
+
+func resolveUserRef(cmd *cobra.Command, c *trackerClient, ref string) (int64, error) {
+	return c.resolveUserID(cmd.Context(), ref)
+}
+
+func resolveAssigneeRefs(cmd *cobra.Command, c *trackerClient, refs []string) ([]int64, error) {
+	if len(refs) == 1 && strings.EqualFold(strings.TrimSpace(refs[0]), "none") {
+		return []int64{}, nil
+	}
+	var out []int64
+	for _, ref := range refs {
+		if strings.TrimSpace(ref) == "" {
+			continue
+		}
+		id, err := resolveUserRef(cmd, c, ref)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, nil
+}
+
+func printTaskList(cmd *cobra.Command, c *trackerClient, tasks []apiTask) {
+	if len(tasks) == 0 {
+		fmt.Println("No tasks.")
+		return
+	}
+	users := loadUsers(cmd, c)
+	projects := loadProjects(cmd, c)
+	for _, t := range tasks {
+		parts := []string{fmt.Sprintf("#%d", t.ID), "[" + t.State + "]", priorityLabel(t.Priority)}
+		if t.Due != "" {
+			parts = append(parts, "due "+t.Due)
+		}
+		if p, ok := projects[t.ProjectID]; ok && p.Title != "" {
+			parts = append(parts, p.Title)
+		} else {
+			parts = append(parts, fmt.Sprintf("project #%d", t.ProjectID))
+		}
+		parts = append(parts, t.Title)
+		if len(t.ApprovalsNeeded) > 0 {
+			parts = append(parts, fmt.Sprintf("%d/%d done", len(t.ApprovedBy), len(t.ApprovalsNeeded)))
+		}
+		line := strings.Join(parts, "  ")
+		if len(t.AssigneeIDs) > 0 {
+			var names []string
+			for _, id := range t.AssigneeIDs {
+				names = append(names, userLabel(id, users))
+			}
+			line += "  assignees: " + strings.Join(names, ", ")
+		}
+		fmt.Println(line)
+	}
+}
+
+func printTask(cmd *cobra.Command, c *trackerClient, t apiTask) {
+	users := loadUsers(cmd, c)
+	projects := loadProjects(cmd, c)
+	project := fmt.Sprintf("#%d", t.ProjectID)
+	if p, ok := projects[t.ProjectID]; ok && p.Title != "" {
+		project = fmt.Sprintf("%s (#%d)", p.Title, t.ProjectID)
+	}
+	fmt.Printf("Task #%d: %s\n", t.ID, t.Title)
+	fmt.Println("Project:", project)
+	fmt.Println("State:", t.State)
+	fmt.Printf("Priority: %s (%d)\n", priorityLabel(t.Priority), t.Priority)
+	fmt.Println("Owner:", userLabel(t.OwnerID, users))
+	var assignees []string
+	for _, id := range t.AssigneeIDs {
+		assignees = append(assignees, userLabel(id, users))
+	}
+	if len(assignees) == 0 {
+		fmt.Println("Assignees: none")
+	} else {
+		fmt.Println("Assignees:", strings.Join(assignees, ", "))
+	}
+	var approved []string
+	for _, id := range t.ApprovedBy {
+		approved = append(approved, userLabel(id, users))
+	}
+	var needed []string
+	for _, id := range t.ApprovalsNeeded {
+		needed = append(needed, userLabel(id, users))
+	}
+	fmt.Printf("Approved: %s; needed: %s\n", strings.Join(approved, ", "), strings.Join(needed, ", "))
+	if t.ParentID != nil {
+		fmt.Printf("Parent: #%d\n", *t.ParentID)
+	}
+	if t.Due != "" {
+		fmt.Println("Due:", t.Due)
+	}
+	if t.Remind != "" {
+		fmt.Println("Remind:", t.Remind)
+	}
+	if t.NotifyEmail {
+		fmt.Println("Notify email: yes")
+	}
+	if t.DiscardedAt != "" {
+		fmt.Println("Discarded at:", t.DiscardedAt)
+	}
+	if t.StartedAt != "" {
+		fmt.Println("Started at:", t.StartedAt)
+	}
+	fmt.Println("Created:", t.CreatedAt)
+	fmt.Println("Updated:", t.UpdatedAt)
+	if strings.TrimSpace(t.Description) != "" {
+		fmt.Println("Description:")
+		fmt.Println(t.Description)
+	}
+}
+
+func printTaskJSON(t apiTask) error {
+	raw, err := json.MarshalIndent(t, "", "  ")
+	if err != nil {
+		return err
+	}
+	fmt.Println(string(raw))
+	return nil
+}
+
+var newCmd = &cobra.Command{
+	Use:   "new [TITLE]",
+	Short: "Create a task in a project",
+	Long:  `Create a task. The title is positional; the project is required with --project. By default the current user is owner and assignee.`,
 	Args:  cobra.ArbitraryArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		svc := getServices(cmd)
-		ctx := cmd.Context()
-
-		// ---------------------------------------------------------------
-		// Build list of task IDs – either from CLI args or survey prompt
-		// ---------------------------------------------------------------
-		var ids []int
-		if len(args) == 0 {
-			// Interactive path: fetch open tasks and present a multi-select
-			params := api.GetAllTasksParams{
-				PerPage:          100,
-				FilterBy:         "done",
-				FilterValue:      "false",
-				FilterComparator: "equals",
-			}
-			openTasks, err := fetchTasks(ctx, svc, params, 100)
+		title := strings.TrimSpace(strings.Join(args, " "))
+		if title == "" {
+			return fmt.Errorf("title is required")
+		}
+		c, err := currentTrackerClient()
+		if err != nil {
+			return err
+		}
+		projectID, _ := cmd.Flags().GetInt64("project")
+		if projectID <= 0 {
+			return fmt.Errorf("project is required (--project)")
+		}
+		payload := map[string]any{"project_id": projectID, "title": title}
+		if cmd.Flags().Changed("description") {
+			v, _ := cmd.Flags().GetString("description")
+			payload["description"] = v
+		}
+		if cmd.Flags().Changed("due") {
+			v, _ := cmd.Flags().GetString("due")
+			payload["due"] = v
+		}
+		if cmd.Flags().Changed("remind") {
+			v, _ := cmd.Flags().GetString("remind")
+			payload["remind"] = v
+		}
+		if cmd.Flags().Changed("priority") {
+			raw, _ := cmd.Flags().GetString("priority")
+			p, err := priorityValue(raw)
 			if err != nil {
-				fmt.Println("Error retrieving tasks:", err)
 				return err
 			}
-			// Sort by urgency desc, then ID desc (same logic as list command)
-			sort.Slice(openTasks, func(i, j int) bool {
-				if openTasks[i].Urgency == openTasks[j].Urgency {
-					return openTasks[i].ID > openTasks[j].ID
-				}
-				return openTasks[i].Urgency > openTasks[j].Urgency
-			})
-			if len(openTasks) == 0 {
-				fmt.Println("No open tasks found.")
-				return nil
-			}
-
-			var options []string
-			for _, t := range openTasks {
-				options = append(options, fmt.Sprintf("%d: %s", t.ID, t.Title))
-			}
-			var selected []string
-			prompt := &survey.MultiSelect{
-				Message: "Select tasks to toggle done:",
-				Options: options,
-			}
-			if err := survey.AskOne(prompt, &selected); err != nil {
-				fmt.Println("Task selection cancelled")
-				return fmt.Errorf("task selection cancelled")
-			}
-			for _, sel := range selected {
-				parts := strings.SplitN(sel, ":", 2)
-				id, _ := strconv.Atoi(strings.TrimSpace(parts[0]))
-				ids = append(ids, id)
-			}
-		} else {
-			// Non-interactive path: parse positional arguments
-			for _, a := range args {
-				id, err := strconv.Atoi(a)
-				if err != nil {
-					return fmt.Errorf("invalid task ID: %q", a)
-				}
-				ids = append(ids, id)
-			}
+			payload["priority"] = p
 		}
-
-		if len(ids) == 0 {
-			return fmt.Errorf("no task IDs supplied")
-		}
-
-		// ---------------------------------------------------------------
-		// Toggle done for each ID and collect results
-		// ---------------------------------------------------------------
-		var toggled []string
-		var failed []string
-		for _, id := range ids {
-			msg, err := toggleTaskDone(ctx, svc, id)
+		if cmd.Flags().Changed("owner") {
+			ref, _ := cmd.Flags().GetString("owner")
+			id, err := resolveUserRef(cmd, c, ref)
 			if err != nil {
-				failed = append(failed, fmt.Sprintf("%d (%v)", id, err))
-			} else {
-				toggled = append(toggled, fmt.Sprintf("%d (%s)", id, msg))
+				return err
+			}
+			payload["owner_id"] = id
+		}
+		if cmd.Flags().Changed("assignee") {
+			refs, _ := cmd.Flags().GetStringArray("assignee")
+			ids, err := resolveAssigneeRefs(cmd, c, refs)
+			if err != nil {
+				return err
+			}
+			payload["assignee_ids"] = ids
+		}
+		if cmd.Flags().Changed("parent") {
+			parent, _ := cmd.Flags().GetInt64("parent")
+			if parent > 0 {
+				payload["parent_id"] = parent
 			}
 		}
-
-		if len(toggled) > 0 {
-			fmt.Printf("Toggled: %s\n", strings.Join(toggled, ", "))
+		if cmd.Flags().Changed("notify-email") {
+			v, _ := cmd.Flags().GetBool("notify-email")
+			payload["notify_email"] = v
 		}
-		if len(failed) > 0 {
-			fmt.Printf("Failed:  %s\n", strings.Join(failed, ", "))
+		created, err := c.createTask(cmd.Context(), payload)
+		if err != nil {
+			return err
 		}
+		if Verbose {
+			return printTaskJSON(created)
+		}
+		fmt.Printf("Created task #%d: %s\n", created.ID, created.Title)
 		return nil
 	},
 }
 
-var deleteCmd = &cobra.Command{
-	Use:         "delete",
-	Short:       "Delete a task",
-	Annotations: map[string]string{"skip_mcp": "true"},
-	Long:        `Delete a task permanently using the provided task ID.`,
-	Args:        cobra.ExactArgs(1),
+var editCmd = &cobra.Command{
+	Use:   "edit TASK_ID",
+	Short: "Change task content (never state)",
+	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		taskID, err := strconv.Atoi(args[0])
+		id, err := parseIDArg(args[0])
 		if err != nil {
-			fmt.Println("Error converting task ID:", err)
 			return err
 		}
-		svc := getServices(cmd)
-		if _, err := svc.Task.DeleteTask(cmd.Context(), taskID); err != nil {
-			fmt.Println("Error deleting task:", err)
+		c, err := currentTrackerClient()
+		if err != nil {
 			return err
 		}
-		fmt.Println("Task deleted successfully")
+		payload := map[string]any{}
+		for _, flag := range []string{"title", "description", "due", "remind"} {
+			if cmd.Flags().Changed(flag) {
+				v, _ := cmd.Flags().GetString(flag)
+				payload[flag] = v
+			}
+		}
+		if cmd.Flags().Changed("priority") {
+			raw, _ := cmd.Flags().GetString("priority")
+			p, err := priorityValue(raw)
+			if err != nil {
+				return err
+			}
+			payload["priority"] = p
+		}
+		if cmd.Flags().Changed("project") {
+			v, _ := cmd.Flags().GetInt64("project")
+			payload["project_id"] = v
+		}
+		if cmd.Flags().Changed("parent") {
+			v, _ := cmd.Flags().GetInt64("parent")
+			payload["parent_id"] = v
+		}
+		if cmd.Flags().Changed("owner") {
+			ref, _ := cmd.Flags().GetString("owner")
+			uid, err := resolveUserRef(cmd, c, ref)
+			if err != nil {
+				return err
+			}
+			payload["owner_id"] = uid
+		}
+		if cmd.Flags().Changed("assignee") {
+			refs, _ := cmd.Flags().GetStringArray("assignee")
+			ids, err := resolveAssigneeRefs(cmd, c, refs)
+			if err != nil {
+				return err
+			}
+			payload["assignee_ids"] = ids
+		}
+		if cmd.Flags().Changed("notify-email") {
+			v, _ := cmd.Flags().GetBool("notify-email")
+			payload["notify_email"] = v
+		}
+		if len(payload) == 0 {
+			return fmt.Errorf("edit needs at least one changed field")
+		}
+		updated, err := c.patchTask(cmd.Context(), id, payload)
+		if err != nil {
+			return err
+		}
+		if Verbose {
+			return printTaskJSON(updated)
+		}
+		fmt.Printf("Updated task #%d: %s (%s)\n", updated.ID, updated.Title, updated.State)
 		return nil
 	},
 }
 
 var showCmd = &cobra.Command{
-	Use:   "show",
-	Short: "Show details of a task (arg TASK_ID)",
-	Long:  `Show the details of a task in raw indented JSON format.`,
+	Use:   "show TASK_ID",
+	Short: "Show a task with description and approvals",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		taskID, _ := strconv.Atoi(args[0])
-		svc := getServices(cmd)
-		task, err := svc.Task.GetTask(cmd.Context(), taskID)
+		id, err := parseIDArg(args[0])
 		if err != nil {
-			fmt.Println("Error getting task:", err)
 			return err
 		}
-		jsonTask, err := json.MarshalIndent(&task, "", "  ")
+		c, err := currentTrackerClient()
 		if err != nil {
-			fmt.Println("Error marshaling task to JSON:", err)
 			return err
 		}
-		fmt.Println(string(jsonTask))
+		t, err := c.task(cmd.Context(), id)
+		if err != nil {
+			return err
+		}
+		if Verbose {
+			return printTaskJSON(t)
+		}
+		printTask(cmd, c, t)
 		return nil
 	},
 }
 
-var projectsCmd = &cobra.Command{
-	Use:   "projects",
-	Short: "List all projects",
-	Long:  `List all the projects from the API.`,
+var deleteCmd = &cobra.Command{
+	Use:   "delete TASK_ID",
+	Short: "Delete a task permanently (prefer discard for history)",
+	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		svc := getServices(cmd)
-		out, err := buildProjectList(cmd.Context(), svc, Verbose)
+		id, err := parseIDArg(args[0])
 		if err != nil {
-			fmt.Println("Error retrieving projects:", err)
 			return err
 		}
-		fmt.Print(out)
+		c, err := currentTrackerClient()
+		if err != nil {
+			return err
+		}
+		if err := c.deleteTask(cmd.Context(), id); err != nil {
+			return err
+		}
+		fmt.Printf("Deleted task #%d\n", id)
 		return nil
 	},
 }
 
-func init() {
-	rootCmd.AddCommand(showCmd)
-	rootCmd.AddCommand(projectsCmd)
+func actionCommand(use, short, action string, needReason bool) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   use + " TASK_ID",
+		Short: short,
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			id, err := parseIDArg(args[0])
+			if err != nil {
+				return err
+			}
+			reason, _ := cmd.Flags().GetString("reason")
+			if needReason && strings.TrimSpace(reason) == "" {
+				return fmt.Errorf("reason is required (--reason)")
+			}
+			c, err := currentTrackerClient()
+			if err != nil {
+				return err
+			}
+			t, err := c.action(cmd.Context(), id, action, reason)
+			if err != nil {
+				return err
+			}
+			if Verbose {
+				return printTaskJSON(t)
+			}
+			fmt.Printf("Task #%d is now %s\n", t.ID, t.State)
+			return nil
+		},
+	}
+	if needReason {
+		cmd.Flags().StringP("reason", "r", "", "reason for the history")
+	}
+	return cmd
 }
 
-var assignedCmd = &cobra.Command{
-	Use:   "assigned",
-	Short: "List assignees for a task (arg TASK_ID)",
-	Long:  `List all the assignees assigned to a task using the provided task ID.`,
+var commentCmd = &cobra.Command{
+	Use:   "comment TASK_ID TEXT...",
+	Short: "Add a comment to the task history",
+	Args:  cobra.MinimumNArgs(2),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		id, err := parseIDArg(args[0])
+		if err != nil {
+			return err
+		}
+		body := strings.TrimSpace(strings.Join(args[1:], " "))
+		if body == "" {
+			return fmt.Errorf("comment must not be empty")
+		}
+		c, err := currentTrackerClient()
+		if err != nil {
+			return err
+		}
+		if err := c.addComment(cmd.Context(), id, body); err != nil {
+			return err
+		}
+		fmt.Printf("Comment added to task #%d\n", id)
+		return nil
+	},
+}
+
+var eventsCmd = &cobra.Command{
+	Use:   "events TASK_ID",
+	Short: "Show the history of a task",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		taskID, err := strconv.Atoi(args[0])
+		id, err := parseIDArg(args[0])
 		if err != nil {
-			fmt.Println("Error converting task ID:", err)
 			return err
 		}
-		svc := getServices(cmd)
-		assignees, err := svc.Task.GetTaskAssignees(cmd.Context(), taskID)
+		c, err := currentTrackerClient()
 		if err != nil {
-			fmt.Println("Error getting assignees for task:", err)
 			return err
 		}
-		for _, assignee := range assignees {
-			fmt.Printf("ID: %d, Username: %s, Name: %s\n", assignee.ID, assignee.Username, assignee.Name)
+		events, err := c.taskEvents(cmd.Context(), id)
+		if err != nil {
+			return err
+		}
+		if Verbose {
+			raw, _ := json.MarshalIndent(events, "", "  ")
+			fmt.Println(string(raw))
+			return nil
+		}
+		users := loadUsers(cmd, c)
+		if len(events) == 0 {
+			fmt.Println("No events.")
+			return nil
+		}
+		for _, ev := range events {
+			line := fmt.Sprintf("%s  %s  %s", ev.CreatedAt, ev.Kind, userLabel(ev.ActorID, users))
+			if ev.Reason != "" {
+				line += ": " + ev.Reason
+			}
+			fmt.Println(line)
 		}
 		return nil
 	},
@@ -247,246 +478,79 @@ var assignedCmd = &cobra.Command{
 
 var usersCmd = &cobra.Command{
 	Use:   "users",
-	Short: "List all users",
-	Long:  `List all the users from the API.`,
+	Short: "List users",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		svc := getServices(cmd)
-		users, err := svc.User.GetAllUsers(cmd.Context())
+		c, err := currentTrackerClient()
 		if err != nil {
-			fmt.Println("Error retrieving users:", err)
 			return err
 		}
-		for _, user := range users {
-			fmt.Printf("ID: %d, Username: %s, Name: %s\n", user.ID, user.Username, user.Name)
+		users, err := c.users(cmd.Context())
+		if err != nil {
+			return err
 		}
+		sort.Slice(users, func(i, j int) bool { return users[i].ID < users[j].ID })
+		if Verbose {
+			raw, _ := json.MarshalIndent(users, "", "  ")
+			fmt.Println(string(raw))
+			return nil
+		}
+		for _, u := range users {
+			admin := ""
+			if u.IsAdmin {
+				admin = " (admin)"
+			}
+			fmt.Printf("#%d  %s  <%s>%s\n", u.ID, u.Name, u.Email, admin)
+		}
+		return nil
+	},
+}
+
+var meCmd = &cobra.Command{
+	Use:   "me",
+	Short: "Show the signed-in user",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := currentTrackerClient()
+		if err != nil {
+			return err
+		}
+		u, err := c.me(cmd.Context())
+		if err != nil {
+			return err
+		}
+		raw, _ := json.MarshalIndent(u, "", "  ")
+		fmt.Println(string(raw))
 		return nil
 	},
 }
 
 func init() {
-	newCmd.Flags().StringP("due", "d", "", "Due date for the task")
-	newCmd.Flags().IntP("project", "P", 0, "Project ID to create the task in")
+	newCmd.Flags().Int64P("project", "P", 0, "project ID")
+	newCmd.Flags().String("description", "", "description")
+	newCmd.Flags().StringP("due", "d", "", "due date YYYY-MM-DD")
+	newCmd.Flags().String("remind", "", "reminder date YYYY-MM-DD")
+	newCmd.Flags().String("priority", "normal", "priority: high, normal, low or 1-3")
+	newCmd.Flags().String("owner", "", "owner by ID, email or name")
+	newCmd.Flags().StringArray("assignee", nil, "assignee by ID, email or name (repeatable; 'none' clears)")
+	newCmd.Flags().Int64("parent", 0, "parent task ID")
+	newCmd.Flags().Bool("notify-email", false, "notify assignees by email when due or reminded")
 
-	// Make project flag required for MCP (but optional for CLI).
-	f := newCmd.Flags().Lookup("project")
-	f.Annotations = map[string][]string{"mcp_required": {"true"}}
-	viper.BindPFlag("project", f)
-	rootCmd.AddCommand(newCmd)
+	editCmd.Flags().StringP("title", "t", "", "new title")
+	editCmd.Flags().String("description", "", "new description")
+	editCmd.Flags().StringP("due", "d", "", "new due date YYYY-MM-DD (empty clears)")
+	editCmd.Flags().String("remind", "", "new reminder date YYYY-MM-DD (empty clears)")
+	editCmd.Flags().String("priority", "", "priority: high, normal, low or 1-3")
+	editCmd.Flags().Int64P("project", "P", 0, "new project ID")
+	editCmd.Flags().Int64("parent", 0, "new parent task ID (0 clears)")
+	editCmd.Flags().String("owner", "", "owner by ID, email or name")
+	editCmd.Flags().StringArray("assignee", nil, "replace assignees (repeatable; 'none' clears)")
+	editCmd.Flags().Bool("notify-email", false, "notify assignees by email")
 
-	rootCmd.AddCommand(doneCmd)
-	rootCmd.AddCommand(deleteCmd)
-	// Flags for non-interactive updates in edit command
-	editCmd.Flags().StringP("title", "t", "", "New title for the task")
-	editCmd.Flags().String("description", "", "New description for the task")
-	editCmd.Flags().String("due", "", "New due date (YYYY-MM-DD)")
-	editCmd.Flags().IntP("project", "P", 0, "New project ID")
-
-	rootCmd.AddCommand(editCmd) // Add the edit command to the root command
-	rootCmd.AddCommand(assignedCmd)
-	rootCmd.AddCommand(usersCmd)
-}
-
-// editCmd represents the edit command
-var editCmd = &cobra.Command{
-	Use:   "edit",
-	Short: "Edit a task (interactive or via flags)",
-	Long:  `Edit a task's title, description, or due date. Provide --title, --description, or --due for non-interactive updates; otherwise an interactive editor is opened.`,
-	Args:  cobra.ExactArgs(1),
-	RunE: func(cmd *cobra.Command, args []string) error {
-		taskID, _ := strconv.Atoi(args[0])
-		svc := getServices(cmd)
-
-		// --- flag based (non-interactive) path ---------------------------
-		newTitle, _ := cmd.Flags().GetString("title")
-		newDesc, _ := cmd.Flags().GetString("description")
-		newDue, _ := cmd.Flags().GetString("due")
-		newProject, _ := cmd.Flags().GetInt("project")
-		scriptable := newTitle != "" || newDesc != "" || newDue != "" || newProject != 0
-
-		// fetch current task (needed for both paths)
-		task, err := svc.Task.GetTask(cmd.Context(), taskID)
-		if err != nil {
-			fmt.Println("Error getting task:", err)
-			return err
-		}
-
-		if scriptable {
-			msg, err := editTaskSimple(cmd.Context(), svc, taskID, newTitle, newDesc, newDue, newProject)
-			if err != nil {
-				fmt.Println("Error updating task:", err)
-				return err
-			}
-			fmt.Println(msg)
-			return nil
-		}
-		// ----------------------------------------------------------------
-
-		// Define the options for interactive editing
-		editOptions := []string{"Title", "Description", "Due Date", "Save"}
-		var fieldToEdit string
-
-		// Repeat the selection until the user chooses 'Save'
-		for fieldToEdit != "Save" {
-			prompt := &survey.Select{
-				Message: "Choose a field to edit:",
-				Options: editOptions,
-			}
-			survey.AskOne(prompt, &fieldToEdit)
-
-			switch fieldToEdit {
-			case "Title":
-				editedTitle, err := EditStringInEditor(task.Title)
-				if err != nil {
-					fmt.Println("Error editing title:", err)
-					continue
-				}
-				task.Title = editedTitle
-			case "Description":
-				editedDescription, err := EditStringInEditor(task.Description)
-				if err != nil {
-					fmt.Println("Error editing description:", err)
-					continue
-				}
-				task.Description = editedDescription
-			case "Due Date":
-				prompt := &survey.Input{Message: "Enter new due date (YYYY-MM-DD):"}
-				var newDueDate string
-				survey.AskOne(prompt, &newDueDate)
-				if newDueDate != "" {
-					parsedDate, err := time.Parse("2006-01-02", newDueDate)
-					if err != nil {
-						fmt.Println("Error parsing due date:", err)
-						continue
-					}
-					task.DueDate = parsedDate
-				}
-			}
-		}
-
-		// Save the updated task to the API
-		_, err = svc.Task.UpdateTask(cmd.Context(), taskID, task)
-		if err != nil {
-			fmt.Println("Error updating task:", err)
-			return err
-		}
-		fmt.Println("Task updated successfully")
-		return nil
-	},
-}
-
-// createTaskSimple contains the non-interactive business logic for creating a
-// task.  It is reused by both the CLI and the MCP “new” tool.
-func createTaskSimple(ctx context.Context, svc Services, title, dueStr string, projectID int) (string, error) {
-	if projectID == 0 {
-		return "", fmt.Errorf("project ID must be provided (flag --project)")
-	}
-
-	var dueDate time.Time
-	var err error
-	if dueStr != "" {
-		dueDate, err = time.Parse("2006-01-02", dueStr)
-		if err != nil {
-			return "", fmt.Errorf("invalid due date: %w", err)
-		}
-	}
-
-	task := api.Task{
-		Title:     title,
-		DueDate:   dueDate,
-		ProjectID: projectID,
-	}
-
-	created, err := svc.Task.CreateTask(ctx, projectID, task)
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("Task created successfully: %d", created.ID), nil
-}
-
-// ---------------------------------------------------------------------
-// Shared helpers used by both CLI commands and native MCP tools
-// ---------------------------------------------------------------------
-
-// buildProjectList returns a table (or JSON when verbose) of all projects.
-func buildProjectList(ctx context.Context, svc Services, verbose bool) (string, error) {
-	projects, err := svc.Project.GetAllProjects(ctx)
-	if err != nil {
-		return "", err
-	}
-
-	// pretty-print JSON for verbose output
-	if verbose {
-		if pretty, err := json.MarshalIndent(projects, "", "  "); err == nil {
-			return string(pretty) + "\n", nil
-		}
-	}
-
-	var buf bytes.Buffer
-	w := tabwriter.NewWriter(&buf, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "ID\tTitle\tFav")
-	for _, p := range projects {
-		fav := ""
-		if p.IsFavorite {
-			fav = "★"
-		}
-		fmt.Fprintf(w, "%d\t%s\t%s\n", p.ID, p.Title, fav)
-	}
-	w.Flush()
-	return buf.String(), nil
-}
-
-// toggleTaskDone flips the Done flag of a task and saves it.
-func toggleTaskDone(ctx context.Context, svc Services, taskID int) (string, error) {
-	task, err := svc.Task.GetTask(ctx, taskID)
-	if err != nil {
-		return "", err
-	}
-	task.Done = !task.Done
-	updated, err := svc.Task.UpdateTask(ctx, taskID, task)
-	if err != nil {
-		return "", err
-	}
-	if updated.Done {
-		return "Task marked as done successfully", nil
-	}
-	return "Task marked as not done successfully", nil
-}
-
-// ---------------------------------------------------------------------
-// editTaskSimple – shared helper for non-interactive task updates
-// ---------------------------------------------------------------------
-func editTaskSimple(ctx context.Context, svc Services, taskID int,
-	title, desc, due string, projectID int) (string, error) {
-
-	if title == "" && desc == "" && due == "" && projectID == 0 {
-		return "", fmt.Errorf("at least one of --title/--description/--due/--project is required")
-	}
-
-	task, err := svc.Task.GetTask(ctx, taskID)
-	if err != nil {
-		return "", err
-	}
-
-	if title != "" {
-		task.Title = title
-	}
-	if desc != "" {
-		task.Description = desc
-	}
-	if due != "" {
-		dt, err := time.Parse("2006-01-02", due)
-		if err != nil {
-			return "", fmt.Errorf("invalid --due: %w", err)
-		}
-		task.DueDate = dt
-	}
-
-	if projectID != 0 {
-		task.ProjectID = projectID
-	}
-
-	if _, err := svc.Task.UpdateTask(ctx, taskID, task); err != nil {
-		return "", err
-	}
-	return "Task updated successfully", nil
+	rootCmd.AddCommand(newCmd, editCmd, showCmd, deleteCmd, commentCmd, eventsCmd, usersCmd, meCmd)
+	rootCmd.AddCommand(
+		actionCommand("start", "Move a task from new to in progress", "start", false),
+		actionCommand("finish", "Declare the task done as the current assignee", "finish", false),
+		actionCommand("reject", "Withdraw all approvals and return the task to work", "reject", true),
+		actionCommand("reopen", "Reopen a finished, accepted or discarded task", "reopen", false),
+		actionCommand("discard", "Cancel a task with a reason", "discard", true),
+	)
 }
