@@ -1,4 +1,4 @@
-module kronach
+module github.com/gurucoyote/kronach
 
 go 1.27.5
 

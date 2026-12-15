@@ -136,6 +136,10 @@ machine-specific paths in tickets or the exported JSONL.
 
 ## Git
 
+The Go module path is `github.com/gurucoyote/kronach`, matching the other
+projects. The repository is not published yet; the path is reserved for the
+later publication and push stays manual.
+
 The remote is `origin` on GitHub, but pushing is a manual step: only when
 Martin asks for it in that session, never as part of a session. Pull and fetch
 follow the same rule. Commit atomically, one topic per commit, imperative

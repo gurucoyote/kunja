@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 
-	"kronach/api"
+	"github.com/gurucoyote/kronach/api"
 )
 
 // AuthService defines authentication related operations.

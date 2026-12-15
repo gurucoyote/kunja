@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"kronach/internal/caldav"
+	"github.com/gurucoyote/kronach/internal/caldav"
 )
 
 func TestCalendarAPIRangeWithDateTime(t *testing.T) {

@@ -140,6 +140,8 @@ einfacher abzusichern als ausgeführtes SQL.
   Binaries und Live-Battery.
 - Code, Bezeichner, Flags, Fehlertexte und Commits sind englisch; deutsch sind
   die UI-Beschriftungen, E-Mail-Texte und die Dokumentation für Martin.
+- Der Go-Modulpfad ist `github.com/gurucoyote/kronach`; die Veröffentlichung
+  auf GitHub steht noch aus.
 - AGENTS.md beschreibt Arbeitsweise, Tests, Tickets, Git und Session-Abschluss.
 
 ## Prüfen

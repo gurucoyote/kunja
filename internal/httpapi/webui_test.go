@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"kronach/internal/tracker"
+	"github.com/gurucoyote/kronach/internal/tracker"
 )
 
 type webClient struct {

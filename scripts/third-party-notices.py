@@ -18,7 +18,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "THIRD_PARTY_NOTICES.md")
 COMMANDS = [".", "./cmd/kronachd"]
-MODULE = "kronach"
+MODULE = "github.com/gurucoyote/kronach"
 LICENCE_NAMES = ("LICENSE", "LICENCE", "COPYING", "COPYRIGHT", "NOTICE")
 
 

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"kronach/internal/tracker"
+	"github.com/gurucoyote/kronach/internal/tracker"
 )
 
 type recentRow struct {

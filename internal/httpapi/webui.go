@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"kronach/internal/tracker"
+	"github.com/gurucoyote/kronach/internal/tracker"
 )
 
 //go:embed web/*.html web/app.css web/app.js web/sw.js

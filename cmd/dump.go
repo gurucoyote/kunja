@@ -11,7 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"kronach/internal/tracker"
+	"github.com/gurucoyote/kronach/internal/tracker"
 )
 
 func (c *trackerClient) exportDump(ctx context.Context) ([]byte, error) {

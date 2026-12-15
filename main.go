@@ -1,7 +1,7 @@
 package main
 
 import (
-	"kronach/cmd"
+	"github.com/gurucoyote/kronach/cmd"
 )
 
 func main() {

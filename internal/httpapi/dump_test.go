@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"kronach/internal/tracker"
+	"github.com/gurucoyote/kronach/internal/tracker"
 )
 
 func (c *apiClient) raw(method, path string, body []byte, wantStatus int) []byte {

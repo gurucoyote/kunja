@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"kronach/internal/tracker"
+	"github.com/gurucoyote/kronach/internal/tracker"
 )
 
 // Sender delivers one plain-text mail.

@@ -1,6 +1,6 @@
 package api
 
-import "kronach/internal/core"
+import "github.com/gurucoyote/kronach/internal/core"
 
 // Alias the pure domain models from internal/core so existing
 // packages can keep importing `kronach/api` without churn.

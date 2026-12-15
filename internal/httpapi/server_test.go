@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"testing"
 
-	"kronach/internal/tracker"
+	"github.com/gurucoyote/kronach/internal/tracker"
 )
 
 type apiClient struct {

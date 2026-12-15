@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"kronach/internal/tracker"
+	"github.com/gurucoyote/kronach/internal/tracker"
 )
 
 // SessionCookieName is the cookie carrying the browser session.

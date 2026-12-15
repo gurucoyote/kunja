@@ -14,11 +14,11 @@ import (
 	"syscall"
 	"time"
 
-	"kronach/internal/caldav"
-	"kronach/internal/httpapi"
-	"kronach/internal/notify"
-	"kronach/internal/serverconfig"
-	"kronach/internal/tracker"
+	"github.com/gurucoyote/kronach/internal/caldav"
+	"github.com/gurucoyote/kronach/internal/httpapi"
+	"github.com/gurucoyote/kronach/internal/notify"
+	"github.com/gurucoyote/kronach/internal/serverconfig"
+	"github.com/gurucoyote/kronach/internal/tracker"
 )
 
 func main() {

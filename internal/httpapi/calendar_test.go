@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"kronach/internal/caldav"
-	"kronach/internal/tracker"
+	"github.com/gurucoyote/kronach/internal/caldav"
+	"github.com/gurucoyote/kronach/internal/tracker"
 )
 
 type fakeCalendarBackend struct {

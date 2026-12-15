@@ -3,8 +3,8 @@ package vikunja
 import (
 	"context"
 
-	"kronach/api"
-	"kronach/internal/service"
+	"github.com/gurucoyote/kronach/api"
+	"github.com/gurucoyote/kronach/internal/service"
 )
 
 // Adapter implements the service.* interfaces by delegating to api.ApiClient.

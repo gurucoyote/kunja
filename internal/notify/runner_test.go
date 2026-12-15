@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"kronach/internal/tracker"
+	"github.com/gurucoyote/kronach/internal/tracker"
 )
 
 type sentMail struct {

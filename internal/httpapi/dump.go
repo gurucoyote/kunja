@@ -6,7 +6,7 @@ import (
 	"io"
 	"net/http"
 
-	"kronach/internal/tracker"
+	"github.com/gurucoyote/kronach/internal/tracker"
 )
 
 // maxImportBytes bounds a dump upload. A two-person tracker is tiny; 64 MiB
