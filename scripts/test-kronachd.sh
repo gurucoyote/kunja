@@ -50,6 +50,23 @@ BASE="http://127.0.0.1:$PORT"
 [ "$(code "$BASE/")" = 303 ] || { echo "unauthenticated dashboard was not 303"; exit 1; }
 [ "$(code "$BASE/login")" = 200 ] || { echo "login page failed"; exit 1; }
 [ "$(code "$BASE/static/app.css")" = 200 ] || { echo "static css failed"; exit 1; }
+[ "$(code "$BASE/manifest.webmanifest")" = 200 ] || { echo "manifest failed"; exit 1; }
+curl -fsS "$BASE/manifest.webmanifest" | grep -q '"display":"standalone"' || { echo "manifest missing standalone"; exit 1; }
+curl -fsS "$BASE/manifest.webmanifest" | grep -q '"start_url":"/"' || { echo "manifest missing start_url"; exit 1; }
+curl -fsS "$BASE/manifest.webmanifest" | grep -q '"sizes":"192x192"' || { echo "manifest missing 192 icon"; exit 1; }
+curl -fsS "$BASE/manifest.webmanifest" | grep -q '"purpose":"maskable"' || { echo "manifest missing maskable icon"; exit 1; }
+curl -fsS "$BASE/manifest.webmanifest" | grep -q '"name":"Aufgaben"' || { echo "manifest name not Aufgaben"; exit 1; }
+if curl -fsS "$BASE/manifest.webmanifest" | grep -q "Kronach"; then echo "manifest contains project name"; exit 1; fi
+for icon in /apple-touch-icon.png /app-icon-192.png /app-icon-512.png; do
+	[ "$(code "$BASE$icon")" = 200 ] || { echo "$icon failed"; exit 1; }
+	curl -fsS -D - -o /dev/null "$BASE$icon" | grep -qi '^content-type: image/png' || { echo "$icon content type wrong"; exit 1; }
+done
+[ "$(code "$BASE/sw.js")" = 200 ] || { echo "service worker failed"; exit 1; }
+curl -fsS "$BASE/sw.js" | grep -q 'kronach-static-' || { echo "service worker missing cache name"; exit 1; }
+if curl -fsS "$BASE/sw.js" | grep -q '__BUILD_HASH__'; then echo "service worker hash not injected"; exit 1; fi
+curl -fsS "$BASE/login" | grep -q 'rel="manifest" href="/manifest.webmanifest"' || { echo "login page missing manifest link"; exit 1; }
+curl -fsS "$BASE/login" | grep -q 'name="apple-mobile-web-app-capable" content="yes"' || { echo "login page missing apple standalone meta"; exit 1; }
+curl -fsS "$BASE/static/app.js" | grep -q 'navigator.serviceWorker.register("/sw.js"' || { echo "app.js missing service worker registration"; exit 1; }
 [ "$(code -b "$JAR" "$BASE/")" = 200 ] || { echo "dashboard failed"; exit 1; }
 curl -fsS -b "$JAR" "$BASE/" | grep -q "Haushalt" || { echo "dashboard missing project tab"; exit 1; }
 curl -fsSL -b "$JAR" -c "$JAR" "$BASE/tasks" -d "title=Webaufgabe&priority=2&project_id=1" | grep -q "Angelegt: Webaufgabe" || { echo "quick add failed"; exit 1; }

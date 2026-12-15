@@ -37,6 +37,15 @@ ohne sie melden die Kalender-Endpunkte ausdrücklich „not configured". Die
 Zugangsdaten bleiben auf dem Server, Clients sprechen nur die HTTP-API
 (`/api/calendar/...`).
 
+## Als App auf iPhone und iPad
+
+Der Server liefert ein Web-App-Manifest, ein Apple-Touch-Icon und die
+Standalone-Meta-Tags mit. In Safari die Oberfläche öffnen und anmelden, dann
+Teilen -> Zum Home-Bildschirm -> Hinzufügen wählen. Das Icon heißt "Aufgaben"
+und startet die Oberfläche ohne Safari-Adressleiste; die Sitzung bleibt wie im
+Browser erhalten. Nach einem Update des Icons oder Manifests das Icon einmal
+neu anlegen, falls iOS noch die alte Version zeigt.
+
 ## CLI
 
     ./kronach login mspernau@gmail.com <passwort> --baseurl http://127.0.0.1:8080

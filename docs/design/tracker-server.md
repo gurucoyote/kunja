@@ -135,6 +135,12 @@ rule above: overdue, reminder reached, priority, due date, age.
   open/active tasks in it (states neu and in Arbeit). Selecting a tab filters
   the dashboard list; "Alle" shows the merged list in the same sort order.
 - Simple and uncluttered, usable on phone and tablet as well as desktop.
+- Installable as a home screen app: `/manifest.webmanifest` with
+  `display: standalone`, generated PNG icons (192, 512, 180 apple-touch, 512
+  maskable), Apple standalone meta tags and `theme-color`. App name and
+  apple title are "Aufgaben", never the project name. The service worker
+  caches only static assets, manifest and icons; it never caches API
+  responses or HTML pages, so task state always comes from the server.
 - Each row shows the title, the people involved, due/reminder date, priority
   and the description marker.
 - "Fertig" can be triggered directly from the dashboard for the current

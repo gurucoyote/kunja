@@ -90,6 +90,11 @@ func (s *Server) Handler() http.Handler {
 		static = http.NotFoundHandler()
 	}
 	mux.Handle("GET /static/", static)
+	mux.HandleFunc("GET /manifest.webmanifest", s.webManifest)
+	mux.HandleFunc("GET /sw.js", s.webServiceWorker)
+	mux.HandleFunc("GET /app-icon-192.png", s.webAppIcon)
+	mux.HandleFunc("GET /app-icon-512.png", s.webAppIcon)
+	mux.HandleFunc("GET /apple-touch-icon.png", s.webAppIcon)
 	mux.HandleFunc("GET /login", s.webLoginPage)
 	mux.HandleFunc("POST /login", s.webLoginSubmit)
 	mux.HandleFunc("POST /logout", s.webLogout)

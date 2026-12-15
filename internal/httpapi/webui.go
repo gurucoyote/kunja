@@ -17,8 +17,11 @@ import (
 	"kronach/internal/tracker"
 )
 
-//go:embed web/*.html web/app.css web/app.js
+//go:embed web/*.html web/app.css web/app.js web/sw.js
 var webAssets embed.FS
+
+//go:embed web/sw.js
+var webSWJS string
 
 var webTemplates = template.Must(template.ParseFS(webAssets, "web/*.html"))
 
