@@ -100,6 +100,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /calendar/event", s.webCalendarEvent)
 	mux.HandleFunc("POST /calendar/event", s.webCalendarUpdate)
 	mux.HandleFunc("POST /calendar/event/delete", s.webCalendarDelete)
+	mux.HandleFunc("POST /projects", s.webCreateProject)
 	mux.HandleFunc("POST /tasks", s.webQuickAdd)
 	mux.HandleFunc("GET /tasks/{id}/menu", s.webMenu)
 	mux.HandleFunc("GET /tasks/{id}/edit", s.webEditPage)

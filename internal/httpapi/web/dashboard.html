@@ -31,6 +31,16 @@
 <button type="submit">Hinzufügen</button>
 </form>
 <p class="status" role="status" aria-live="polite">{{.Message}}</p>
+<details class="new-project">
+<summary>Neues Projekt</summary>
+<form method="post" action="/projects">
+<p><label for="new-project-title">Projekttitel</label>
+<input id="new-project-title" name="title" type="text" required></p>
+<p><label for="new-project-description">Beschreibung</label>
+<textarea id="new-project-description" name="description" rows="2"></textarea></p>
+<p><button type="submit">Projekt anlegen</button></p>
+</form>
+</details>
 <h1>Aufgaben</h1>
 {{if .Tasks}}
 <ul class="tasks" id="task-list">

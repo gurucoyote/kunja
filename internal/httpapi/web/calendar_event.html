@@ -36,14 +36,14 @@
 <p><label for="e-description">Beschreibung</label>
 <textarea id="e-description" name="description" rows="3">{{.Description}}</textarea></p>
 <p class="form-buttons">
-<button type="submit">Speichern</button>
+<button type="submit">Termin speichern</button>
 <a class="button" href="/calendar?calendar={{urlquery .Calendar}}">Abbrechen</a>
 </p>
 </form>
 <form method="post" action="/calendar/event/delete">
 <input type="hidden" name="calendar" value="{{.Calendar}}">
 <input type="hidden" name="uid" value="{{.UID}}">
-<p><button type="submit">Löschen</button></p>
+<p><button type="submit">Termin löschen</button></p>
 </form>
 {{end}}
 </main>

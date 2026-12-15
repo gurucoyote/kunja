@@ -213,6 +213,27 @@ func (s *Server) webDashboard(w http.ResponseWriter, r *http.Request) {
 	renderTemplate(w, "dashboard.html", page)
 }
 
+func (s *Server) webCreateProject(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.currentWebUser(w, r); !ok {
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Redirect(w, r, "/?msg="+url.QueryEscape("Fehler: Ungültige Eingabe."), http.StatusSeeOther)
+		return
+	}
+	title := strings.TrimSpace(r.FormValue("title"))
+	if title == "" {
+		http.Redirect(w, r, "/?msg="+url.QueryEscape("Fehler: Projekttitel fehlt."), http.StatusSeeOther)
+		return
+	}
+	p, err := s.Store.CreateProject(r.Context(), title, strings.TrimSpace(r.FormValue("description")))
+	if err != nil {
+		http.Redirect(w, r, "/?msg="+url.QueryEscape("Fehler: "+err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/?project="+strconv.FormatInt(p.ID, 10)+"&msg="+url.QueryEscape("Projekt angelegt"), http.StatusSeeOther)
+}
+
 func (s *Server) rowView(t tracker.Task, today string, todayDate time.Time, names map[int64]string, showProject bool, projectTitle string) rowView {
 	row := rowView{
 		ID:             t.ID,

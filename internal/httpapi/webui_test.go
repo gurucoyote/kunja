@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -263,6 +264,30 @@ func TestDashboardNoJSFallbackAndDetail(t *testing.T) {
 	status, body = c.post("/tasks/1/comments", url.Values{"body": {"Neuer Kommentar"}})
 	if status != 200 || !strings.Contains(body, "Neuer Kommentar") {
 		t.Fatalf("comment post status=%d body=%s", status, body)
+	}
+}
+
+func TestWebCreateProject(t *testing.T) {
+	c, store := newWeb(t)
+	c.setup()
+	status, body := c.get("/")
+	if status != 200 || !strings.Contains(body, "/projects") {
+		t.Fatalf("dashboard missing project form: status=%d", status)
+	}
+	status, body = c.post("/projects", url.Values{"title": {"rpg"}})
+	if status != 200 || !strings.Contains(body, "rpg (0)") {
+		t.Fatalf("project creation status=%d body=%s", status, body)
+	}
+	projects, err := store.ListProjects(context.Background(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(projects) != 1 || projects[0].Title != "rpg" {
+		t.Fatalf("projects = %+v", projects)
+	}
+	status, body = c.post("/projects", url.Values{"title": {"  "}})
+	if status != 200 || !strings.Contains(body, "Projekttitel fehlt") {
+		t.Fatalf("empty title status=%d body=%s", status, body)
 	}
 }
 

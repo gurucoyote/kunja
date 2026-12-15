@@ -249,7 +249,7 @@ func TestCalendarWeb(t *testing.T) {
 	if strings.Count(body, "<h1") != 1 || !strings.Contains(body, "Kalender") {
 		t.Errorf("calendar page missing single h1")
 	}
-	for _, want := range []string{"Privat", "Arbeit", "aria-current=", "2026-12-16", "Zahnarzt", "Speichern", "Abbrechen", `class="event-row"`} {
+	for _, want := range []string{"Privat", "Arbeit", "aria-current=", "2026-12-16", "Zahnarzt", "Termin speichern", "Abbrechen", `class="event-row"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("calendar page missing %q\n%s", want, body)
 		}
