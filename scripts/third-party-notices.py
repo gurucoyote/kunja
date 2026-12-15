@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write THIRD_PARTY_NOTICES.md for the binaries we hand out.
 
-Every module linked into kronach or kronachd is listed with the full text of its
+Every module linked into kh or khd is listed with the full text of its
 licence file and its copyright lines; modules that share one text share one
 entry. A module without a licence file fails the run, because "no licence"
 means all rights reserved and must not be shipped.
@@ -119,7 +119,7 @@ def main():
     lines = [
         "Third-party notices",
         "",
-        "kronach ships two binaries: kronach (CLI) and kronachd (server). Each module",
+        "kronach ships two binaries: kh (CLI) and khd (server). Each module",
         "linked into them is listed below with its licence text and copyright",
         "lines, so that a binary handed out carries what its licences ask for",
         "(NOTICE, AGENTS.md). The list is generated - do not edit it by hand:",

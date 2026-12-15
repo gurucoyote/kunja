@@ -14,8 +14,8 @@ import (
 	"github.com/emersion/go-webdav/caldav"
 )
 
-// Config holds CalDAV connection settings; they come from the environment,
-// never from a config file in the repository.
+// Config holds CalDAV connection settings; they come from the server config
+// (or the legacy CALDAV_* environment fallback), never from the repository.
 type Config struct {
 	BaseURL  string
 	Username string

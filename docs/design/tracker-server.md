@@ -324,6 +324,8 @@ endpoint works on the shared workspace.
     GET    /api/users
     POST   /api/users                 admin only {name,email,password,is_admin}
     POST   /api/users/{id}/password   self or admin
+    GET    /api/export                admin only, complete JSON dump
+    POST   /api/import                admin only, replaces all data atomically
     GET    /api/projects
     POST   /api/projects              {title,description}
     PATCH  /api/projects/{id}
@@ -355,11 +357,40 @@ SQLite, single file, pure Go driver (modernc.org/sqlite).
     task_assignees(task_id, user_id, primary key(task_id,user_id))
     approvals(task_id, user_id, created_at, primary key(task_id,user_id))
     events(id, task_id, actor_id, kind, reason, created_at)
+    task_notifications(task_id, trigger, notified_at, primary key(task_id,trigger))
+    sessions(token_hash primary key, user_id, created_at, expires_at)
 
 Dates are TEXT in ISO form (2026-12-14), timestamps RFC3339.
 
 There is no per-project approval count. The approver set is exactly the
 assignee list; a configurable number would contradict that rule.
+
+## Export and import
+
+`GET /api/export` (admin only) returns a portable JSON dump with
+`format_version: 1`, `exported_at` and one array per table: users (including
+password_hash and token_hash), sessions, projects, tasks, task_assignees,
+approvals, events and task_notifications. All IDs and timestamps are kept, so
+a target instance behaves like the source after import. The file is secret:
+it contains credential hashes and active sessions. CLI `kh export FILE`
+writes it with mode 0600.
+
+`POST /api/import` (admin only) validates the entire dump before touching the
+database: format version, unique IDs, non-empty titles, dates and timestamps,
+every foreign key, parent project match, acyclic parent chains, allowed
+priorities/triggers, and that every task state equals `DeriveState` (accepted
+parents may not have open children). It then replaces all tables in one
+transaction, inserting tasks before linking parents. Any error leaves the
+existing database untouched. CLI `kh import FILE --replace` requires the
+explicit flag. Because sessions and users are replaced too, the importing
+admin's session and token disappear; sign in with credentials from the dump
+afterwards. On a fresh instance, create a temporary admin with `/api/setup`
+first, import, then sign in as a restored user.
+
+JSON is used instead of an SQL dump: it is versioned by `format_version`,
+independent of SQLite quirks, validated as data before the transaction, and
+still readable with a text editor. WAL/SQLite file copies stay a server-side
+backup concern, not a client feature.
 
 ## Calendar
 
@@ -370,9 +401,10 @@ calendar client: viewing, creating, editing and deleting events, so a
 screenreader user can manage the calendar in kronach itself. It also serves
 planning and scheduling next to the tasks.
 
-- Server-side configuration: `kronachd` holds the CalDAV credentials
-  (`CALDAV_BASE_URL`, `CALDAV_USERNAME`, `CALDAV_PASSWORD` from the
-  environment). Clients never see them.
+- Server-side configuration: `khd` holds the CalDAV credentials either in
+  the server config file (`caldav.base_url`, `caldav.username`,
+  `caldav.password`) or as fallback via `CALDAV_BASE_URL`, `CALDAV_USERNAME`,
+  `CALDAV_PASSWORD` from the environment. Clients never see them.
 - New package `internal/caldav`, taken over from lait (same author, BSD-3
   on both sides), including the mutation paths (create, update, delete).
 - API behind the normal auth (session cookie or bearer token):

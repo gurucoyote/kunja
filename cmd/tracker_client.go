@@ -86,7 +86,7 @@ func currentTrackerClient() (*trackerClient, error) {
 	base := configBaseURL()
 	token := viper.GetString("token")
 	if base == "" || token == "" {
-		return nil, fmt.Errorf("missing baseurl or token; run kronach login first")
+		return nil, fmt.Errorf("missing baseurl or token; run kh login first")
 	}
 	return newTrackerClient(base, token), nil
 }

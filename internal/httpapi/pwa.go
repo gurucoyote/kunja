@@ -53,10 +53,11 @@ func computeWebBuildHash() string {
 }
 
 func (s *Server) webManifest(w http.ResponseWriter, r *http.Request) {
+	title := s.appTitle()
 	manifest := webManifestData{
 		ID:              "/",
-		Name:            "Aufgaben",
-		ShortName:       "Aufgaben",
+		Name:            title,
+		ShortName:       title,
 		Description:     "Aufgaben, Projekte und Kalender.",
 		StartURL:        "/",
 		Scope:           "/",
@@ -71,7 +72,9 @@ func (s *Server) webManifest(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/manifest+json")
 	w.Header().Set("Cache-Control", "no-cache")
-	_ = json.NewEncoder(w).Encode(manifest)
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(manifest)
 }
 
 func (s *Server) webAppIcon(w http.ResponseWriter, r *http.Request) {

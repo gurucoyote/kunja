@@ -48,8 +48,9 @@ func (s *Server) currentWebUser(w http.ResponseWriter, r *http.Request) (tracker
 // ---------------------------------------------------------------- login ---
 
 type loginPage struct {
-	Error   string
-	NoUsers bool
+	AppTitle string
+	Error    string
+	NoUsers  bool
 }
 
 func (s *Server) webLoginPage(w http.ResponseWriter, r *http.Request) {
@@ -58,21 +59,21 @@ func (s *Server) webLoginPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	n, _ := s.Store.CountUsers(r.Context())
-	renderTemplate(w, "login.html", loginPage{NoUsers: n == 0})
+	renderTemplate(w, "login.html", loginPage{AppTitle: s.appTitle(), NoUsers: n == 0})
 }
 
 func (s *Server) webLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
-		renderTemplate(w, "login.html", loginPage{Error: "Ungültige Eingabe."})
+		renderTemplate(w, "login.html", loginPage{AppTitle: s.appTitle(), Error: "Ungültige Eingabe."})
 		return
 	}
 	user, err := s.Store.Authenticate(r.Context(), r.FormValue("email"), r.FormValue("password"))
 	if err != nil {
-		renderTemplate(w, "login.html", loginPage{Error: "E-Mail oder Passwort stimmt nicht."})
+		renderTemplate(w, "login.html", loginPage{AppTitle: s.appTitle(), Error: "E-Mail oder Passwort stimmt nicht."})
 		return
 	}
 	if _, err := s.issueSession(r.Context(), w, user); err != nil {
-		renderTemplate(w, "login.html", loginPage{Error: "Anmeldung fehlgeschlagen."})
+		renderTemplate(w, "login.html", loginPage{AppTitle: s.appTitle(), Error: "Anmeldung fehlgeschlagen."})
 		return
 	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
@@ -112,6 +113,7 @@ type rowView struct {
 }
 
 type dashboardPage struct {
+	AppTitle       string
 	BasePath       string
 	Context        string
 	AllCurrent     bool
@@ -170,6 +172,7 @@ func (s *Server) webDashboard(w http.ResponseWriter, r *http.Request) {
 		counts[t.ProjectID]++
 	}
 	page := dashboardPage{
+		AppTitle:   s.appTitle(),
 		BasePath:   "/",
 		Context:    "Alle Projekte",
 		AllCurrent: projectID == 0,
@@ -519,6 +522,7 @@ type historyView struct {
 }
 
 type detailPage struct {
+	AppTitle      string
 	Task          tracker.Task
 	Context       string
 	BackHref      string
@@ -584,6 +588,7 @@ func (s *Server) detailData(r *http.Request, user tracker.User, id int64) (detai
 		return detailPage{}, err
 	}
 	page := detailPage{
+		AppTitle:      s.appTitle(),
 		Task:          task,
 		StateLabel:    stateWord(task.State),
 		ApprovedNames: joinNames(tracker.CountedApprovers(task, task.Approvals), names),
@@ -653,6 +658,7 @@ type parentOption struct {
 }
 
 type editPage struct {
+	AppTitle  string
 	Task      tracker.Task
 	Projects  []tracker.Project
 	Users     []tracker.User
@@ -704,6 +710,7 @@ func (s *Server) editData(r *http.Request, id int64, errMsg string) (editPage, e
 		assigned[uid] = true
 	}
 	page := editPage{
+		AppTitle: s.appTitle(),
 		Task:     task,
 		Projects: projects,
 		Users:    users,
@@ -775,6 +782,7 @@ func (s *Server) webEditSubmit(w http.ResponseWriter, r *http.Request) {
 }
 
 type menuPage struct {
+	AppTitle string
 	Task     tracker.Task
 	BackHref string
 	Message  string
@@ -800,6 +808,7 @@ func (s *Server) webMenu(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	renderTemplate(w, "menu.html", menuPage{
+		AppTitle: s.appTitle(),
 		Task:     task,
 		BackHref: "/?project=" + strconv.FormatInt(task.ProjectID, 10),
 		Message:  r.URL.Query().Get("msg"),

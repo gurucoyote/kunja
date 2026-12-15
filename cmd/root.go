@@ -30,9 +30,9 @@ var (
 var lastExecutedCmd *cobra.Command
 
 var rootCmd = &cobra.Command{
-	Use:   "kronach",
-	Short: "A CLI client for the kronach task tracker API",
-	Long: `A CLI client for the kronach task tracker API.
+	Use:   "kh",
+	Short: "A CLI client for the task tracker API",
+	Long: `A CLI client for the task tracker API.
 
 Tasks follow the server lifecycle: new -> in progress -> done -> accepted.
 Use start, finish, reject, reopen and discard to move a task; edit only changes
@@ -43,7 +43,7 @@ content. The calendar commands talk to the server's CalDAV bridge.`,
 			return
 		}
 		if configBaseURL() == "" || viper.GetString("token") == "" {
-			fmt.Fprintln(os.Stderr, "No token found - please run `kronach login` first.")
+			fmt.Fprintln(os.Stderr, "No token found - please run `kh login` first.")
 			os.Exit(1)
 		}
 	},

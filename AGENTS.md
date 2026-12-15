@@ -1,12 +1,13 @@
 # AGENTS.md
 
 Kronach is a small task tracker for two people: Go, SQLite, one HTTP API, a
-server binary and a CLI binary. The design is in
+server binary `khd` and a CLI binary `kh`. The design is in
 `docs/design/tracker-server.md`; read it before changing behaviour.
 
-The old Vikunja CLI client still lives in `cmd/`, `api/`, `adapter/`,
-`internal/core`, `internal/service` and `pkg/`. It is legacy reference only;
-new features go into `internal/tracker` and `internal/httpapi`.
+The new CLI lives in `cmd/` and talks only to the HTTP API. The old Vikunja
+client remains as reference under `api/`, `adapter/`, `internal/core`,
+`internal/service` and `pkg/`. New features go into `internal/tracker` and
+`internal/httpapi`.
 
 ## Layout
 
@@ -14,12 +15,16 @@ new features go into `internal/tracker` and `internal/httpapi`.
   after every mutation and is never accepted from a client.
 - `internal/httpapi/`: routes, auth (session cookie or bearer token), JSON
   encoding, error-to-status mapping.
-- `cmd/kronachd/`: server binary (flags, shutdown, exit codes).
-- `cmd/`, `api/`, `adapter/`: legacy CLI client.
-- `scripts/build.sh`: builds `kronach` and `kronachd` into the repo root.
+- `internal/serverconfig/`: YAML server configuration (`title`, `listen`,
+  `database`, SMTP, CalDAV), shared per-user file plus `--config` per instance.
+- `cmd/kronachd/`: server binary `khd`.
+- `cmd/`: CLI binary `kh` and MCP tools on the HTTP API.
+- `api/`, `adapter/`, `internal/core`, `internal/service`, `pkg/`: legacy
+  Vikunja client, reference only.
+- `scripts/build.sh`: builds `kh` and `khd` into the repo root.
 - `scripts/check-all.sh`: the full check (gofmt, go fix, build, vet, test,
   race, staticcheck, govulncheck, licence check, build, live battery).
-- `scripts/test-kronachd.sh`: live battery against the built `kronachd`.
+- `scripts/test-kronachd.sh`: live battery against the built `khd`.
 - `scripts/third-party-notices.py`: generates/checks THIRD_PARTY_NOTICES.md.
 
 ## Build and check
@@ -51,6 +56,12 @@ an unauthenticated request.
   `tasks.assignee_id` are migrated on Open.
 - Error messages and everything on stdout/stderr are English.
 - Dates are `YYYY-MM-DD`; timestamps are RFC3339.
+- Export/import is a complete JSON dump (`format_version`, all tables, admin
+  only) with an atomic validated replace. It contains password and token
+  hashes; CLI exports use mode 0600. Never log or paste dump contents.
+- Server runtime configuration comes from YAML (`~/.config/kronach/config.yaml`
+  or `--config`), with flags overriding it; the instance `title` drives page
+  titles, manifest and home-screen name.
 - Never hardcode the old Vikunja base URL; configuration comes from flags,
   environment or config file.
 

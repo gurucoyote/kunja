@@ -25,6 +25,9 @@ type Server struct {
 	Store         *tracker.Store
 	SecureCookies bool
 	SessionTTL    time.Duration
+	// Title is the instance name shown in the browser title and on the
+	// home screen (manifest and Apple meta tags). Empty means "Aufgaben".
+	Title string
 	// Now lets tests control the date used for views and sorting.
 	Now func() time.Time
 	// Calendar is nil when CalDAV is not configured; the calendar
@@ -37,8 +40,16 @@ func New(store *tracker.Store) *Server {
 	return &Server{
 		Store:      store,
 		SessionTTL: 30 * 24 * time.Hour,
+		Title:      "Aufgaben",
 		Now:        time.Now,
 	}
+}
+
+func (s *Server) appTitle() string {
+	if title := strings.TrimSpace(s.Title); title != "" {
+		return title
+	}
+	return "Aufgaben"
 }
 
 // Handler returns the fully routed handler.
@@ -59,6 +70,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/users/{id}/password", s.authed(s.handleSetPassword))
 	mux.Handle("POST /api/token", s.authed(s.handleIssueToken))
 	mux.Handle("POST /api/password", s.authed(s.handleChangeOwnPassword))
+	mux.Handle("GET /api/export", s.authed(s.handleExport))
+	mux.Handle("POST /api/import", s.authed(s.handleImport))
 
 	mux.Handle("GET /api/projects", s.authed(s.handleListProjects))
 	mux.Handle("POST /api/projects", s.authed(s.handleCreateProject))

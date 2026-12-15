@@ -5,9 +5,14 @@ import (
 	"image/png"
 	"io"
 	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"kronach/internal/tracker"
 )
 
 func TestWebManifestAndIconsArePublic(t *testing.T) {
@@ -172,5 +177,56 @@ func (c *webClient) login() {
 	})
 	if status != http.StatusOK || !strings.Contains(body, "Aufgaben") {
 		c.t.Fatalf("login status=%d body=%s", status, body)
+	}
+}
+
+func TestWebCustomInstanceTitle(t *testing.T) {
+	store, err := tracker.Open(filepath.Join(t.TempDir(), "title.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { store.Close() })
+	s := New(store)
+	s.Title = "GC & Bird Aufgaben"
+	srv := httptest.NewServer(s.Handler())
+	t.Cleanup(srv.Close)
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &webClient{t: t, base: srv.URL, client: &http.Client{Jar: jar}}
+	c.setup()
+	c.login()
+
+	resp, err := http.Get(srv.URL + "/manifest.webmanifest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest struct {
+		Name      string `json:"name"`
+		ShortName string `json:"short_name"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&manifest); err != nil {
+		resp.Body.Close()
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if manifest.Name != "GC & Bird Aufgaben" || manifest.ShortName != "GC & Bird Aufgaben" {
+		t.Fatalf("manifest title = %q / %q", manifest.Name, manifest.ShortName)
+	}
+
+	_, dash := c.get("/")
+	for _, want := range []string{
+		`name="apple-mobile-web-app-title" content="GC &amp; Bird Aufgaben"`,
+		`<title>Alle Projekte - GC &amp; Bird Aufgaben</title>`,
+	} {
+		if !strings.Contains(dash, want) {
+			t.Fatalf("dashboard missing %s", want)
+		}
+	}
+	_, login := (&webClient{t: t, base: srv.URL, client: &http.Client{}}).get("/login")
+	if !strings.Contains(login, `<title>Anmeldung - GC &amp; Bird Aufgaben</title>`) ||
+		!strings.Contains(login, `name="apple-mobile-web-app-title" content="GC &amp; Bird Aufgaben"`) {
+		t.Fatalf("login page missing custom title")
 	}
 }

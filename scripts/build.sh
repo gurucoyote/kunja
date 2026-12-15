@@ -3,5 +3,5 @@
 set -eu
 cd "$(dirname "$0")/.."
 export GOTOOLCHAIN="${GOTOOLCHAIN:-auto}"
-go build -o kronach .
-go build -o kronachd ./cmd/kronachd
+go build -o kh .
+go build -o khd ./cmd/kronachd

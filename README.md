@@ -1,7 +1,7 @@
 # kronach
 
 Kronach ist ein kleiner Aufgaben-Tracker für wenige Nutzer: Go, SQLite, eine
-HTTP-API, ein Server-Binary und ein CLI-Binary.
+HTTP-API, ein Server-Binary (`khd`) und ein CLI-Binary (`kh`).
 
 Der frühere Vikunja-Client liegt nur noch als Referenz unter `api/`,
 `adapter/`, `internal/core`, `internal/service` und `pkg/`. Die neue Linie ist
@@ -13,12 +13,37 @@ der Tracker unter `internal/tracker` und `internal/httpapi`, die CLI unter
     export GOTOOLCHAIN=auto
     scripts/build.sh
 
-Das legt `kronach` (CLI) und `kronachd` (Server) im Wurzelverzeichnis ab. Beide
-sind in `.gitignore` verankert und gehören nicht ins Repository.
+Das legt `kh` (CLI) und `khd` (Server) im Wurzelverzeichnis ab. Beide sind in
+`.gitignore` verankert und gehören nicht ins Repository.
 
 ## Server
 
-    ./kronachd --addr :8080 --db kronach.db
+    ./khd --config /root/kronach-local/khd.yaml
+
+Die Konfiguration steht in einer YAML-Datei (Standard:
+`~/.config/kronach/config.yaml`, über `--config` auch pro Instanz). Ohne
+Datei gelten Defaults. Ein Beispiel:
+
+    listen: "127.0.0.1:8080"
+    database: "/root/kronach-local/kronach.db"
+    title: "GC & Bird Aufgaben"
+    secure_cookies: false
+    smtp:
+      host: smtp.example.org
+      port: 587
+      username: "..."
+      password: "..."
+      from: "tasks@example.org"
+    caldav:
+      base_url: https://caldav.example.org
+      username: "..."
+      password: "..."
+
+`title` setzt den Instanznamen für Browser-Titel, Homescreen-Icon und Manifest
+(Standard "Aufgaben"). Flags wie `--addr`, `--db`, `--title` und `--smtp-*`
+überschreiben die Datei; die alten Umgebungsvariablen `SMTP_*` und `CALDAV_*`
+dienen nur als Fallback, wenn die Datei sie nicht setzt. Ein explizit
+angegebenes, fehlendes `--config` bricht den Start ab.
 
 Beim ersten Start ist die Datenbank leer. Der Server druckt den Aufruf für
 den ersten Admin (POST /api/setup). Danach:
@@ -41,25 +66,26 @@ Zugangsdaten bleiben auf dem Server, Clients sprechen nur die HTTP-API
 
 Der Server liefert ein Web-App-Manifest, ein Apple-Touch-Icon und die
 Standalone-Meta-Tags mit. In Safari die Oberfläche öffnen und anmelden, dann
-Teilen -> Zum Home-Bildschirm -> Hinzufügen wählen. Das Icon heißt "Aufgaben"
-und startet die Oberfläche ohne Safari-Adressleiste; die Sitzung bleibt wie im
-Browser erhalten. Nach einem Update des Icons oder Manifests das Icon einmal
-neu anlegen, falls iOS noch die alte Version zeigt.
+Teilen -> Zum Home-Bildschirm -> Hinzufügen wählen. Das Icon trägt den Namen
+aus `title` (Standard "Aufgaben") und startet die Oberfläche ohne
+Safari-Adressleiste; die Sitzung bleibt wie im Browser erhalten. Nach einem
+Update des Icons, Manifests oder Titels das Icon einmal neu anlegen, falls iOS
+noch die alte Version zeigt.
 
 ## CLI
 
-    ./kronach login mspernau@gmail.com <passwort> --baseurl http://127.0.0.1:8080
-    ./kronach --script list --all
-    ./kronach --script show 12
-    ./kronach --script new "Milch kaufen" --project 1 --due 2026-12-20 --assignee Pe
-    ./kronach --script edit 12 --title "Neuer Titel"
-    ./kronach --script start 12
-    ./kronach --script finish 12
-    ./kronach --script reject 12 --reason "nicht fertig"
-    ./kronach --script reopen 12
-    ./kronach --script discard 12 --reason "erledigt sich anders"
-    ./kronach --script comment 12 "Notiz"
-    ./kronach --script events 12
+    ./kh login mspernau@gmail.com <passwort> --baseurl http://127.0.0.1:8080
+    ./kh --script list --all
+    ./kh --script show 12
+    ./kh --script new "Milch kaufen" --project 1 --due 2026-12-20 --assignee Pe
+    ./kh --script edit 12 --title "Neuer Titel"
+    ./kh --script start 12
+    ./kh --script finish 12
+    ./kh --script reject 12 --reason "nicht fertig"
+    ./kh --script reopen 12
+    ./kh --script discard 12 --reason "erledigt sich anders"
+    ./kh --script comment 12 "Notiz"
+    ./kh --script events 12
 
 `start`, `finish`, `reject`, `reopen` und `discard` bewegen die Aufgabe durch
 den Lebenszyklus; `edit` ändert nur Inhalte. `projects`, `project-new`,
@@ -68,15 +94,41 @@ Ohne `--script` startet nach dem Befehl die interaktive Eingabe.
 
 Der Kalender nutzt dieselbe API:
 
-    ./kronach --script calendar calendars
-    ./kronach --script calendar events --from 2026-12-15 --to 2026-12-22
-    ./kronach --script calendar new --summary "Zahnarzt" --start "2026-12-16 10:00" --end "2026-12-16 11:00" --calendar Privat --alarm-minutes 30
-    ./kronach --script calendar update <uid-prefix> --location "Praxis"
-    ./kronach --script calendar delete <uid-prefix> --calendar Privat
+    ./kh --script calendar calendars
+    ./kh --script calendar events --from 2026-12-15 --to 2026-12-22
+    ./kh --script calendar new --summary "Zahnarzt" --start "2026-12-16 10:00" --end "2026-12-16 11:00" --calendar Privat --alarm-minutes 30
+    ./kh --script calendar update <uid-prefix> --location "Praxis"
+    ./kh --script calendar delete <uid-prefix> --calendar Privat
 
 Zeiten sind lokale Zeiten (`YYYY-MM-DD HH:MM`); ein bloßes Datum ist ein
 ganztägiger Termin. Kurze UID-Präfixe werden aufgelöst; Löschen verweigert
 fremde Kalender.
+
+## Export und Import
+
+    ./kh export /root/kronach-backup.json
+    ./kh import /root/kronach-backup.json --replace
+
+`export` lädt einen vollständigen JSON-Dump der Datenbank herunter (nur als
+Admin): Benutzer samt Passwort- und Token-Hashes, Sitzungen, Projekte,
+Aufgaben, Zuweisungen, Genehmigungen, Verlauf und E-Mail-Benachrichtigungen.
+IDs und Zeitstempel bleiben erhalten, damit alle Verweise den Transfer
+überstehen. Die Datei wird mit Modus 0600 geschrieben und enthält Geheimnisse;
+sie gehört nicht ins Repository und nicht in einen öffentlichen Ordner.
+
+`import` ersetzt alle Daten auf der Zielinstanz atomar. Die Datei wird vorher
+vollständig geprüft (Formatversion, Fremdschlüssel, Datumswerte, abgeleitete
+Aufgabenzustände, Elternketten, Zyklen); bei einem Fehler bleibt die
+bestehende Datenbank unverändert. `--replace` ist Pflicht, weil der Import
+alle vorhandenen Benutzer und Sitzungen überschreibt. Auf einer frischen
+Instanz legt man zuerst einen Admin per `/api/setup` an, importiert dann und
+meldet sich danach mit den Zugangsdaten aus dem Dump neu an (der Token des
+temporären Admins verschwindet mit der alten Datenbank). `-` als Dateiname
+liest beziehungsweise schreibt die JSON-Daten auf stdin/stdout.
+
+JSON statt SQL-Dump: eine Zeile pro Tabelle, versioniert und unabhängig von
+SQLite-Dialekten; der Import läuft in einer Transaktion und ist damit
+einfacher abzusichern als ausgeführtes SQL.
 
 ## Prüfen
 
@@ -84,14 +136,15 @@ fremde Kalender.
 
 Das Skript fährt gofmt, `go fix -diff`, Build, vet, Tests, Race-Tests,
 staticcheck, govulncheck, die Lizenzprüfung und eine Live-Probe gegen das
-gebaute `kronachd`.
+gebaute `khd`.
 
 ## Aufbau
 
 - `internal/tracker`: Regeln und Speicher. Der Zustand einer Aufgabe wird
   immer abgeleitet (`DeriveState`), nie vom Client gesetzt.
 - `internal/httpapi`: HTTP-Schicht, Auth per Session-Cookie oder Bearer-Token.
-- `cmd/kronachd`: Server-Binary (Flags, Signal-Handling, Exit-Codes).
+- `cmd/kronachd`: Server-Binary `khd` (Konfigurationsdatei, Signal-Handling,
+  Exit-Codes).
 - `cmd/`: neue CLI und MCP-Tools auf der HTTP-API.
 - `api/`, `adapter/`, `internal/core`, `internal/service`, `pkg/`:
   alter Vikunja-Client, nur noch Referenz.

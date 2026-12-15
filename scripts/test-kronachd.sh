@@ -1,17 +1,45 @@
 #!/bin/sh
-# Live battery against the built kronachd binary: setup, login, task lifecycle.
-# Usage: ./scripts/test-kronachd.sh ./kronachd
+# Live battery against the built khd binary: setup, login, task lifecycle.
+# Usage: ./scripts/test-kronachd.sh ./khd
 set -eu
 cd "$(dirname "$0")/.."
-BIN=${1:-./kronachd}
+BIN=${1:-./khd}
 PORT=${KRONACH_TEST_PORT:-18089}
+PORT2=${KRONACH_TEST_PORT2:-$((PORT + 1))}
 DB=$(mktemp -d)/kronach.db
+CONF=$(mktemp)
 LOG=$(mktemp)
+cat >"$CONF" <<EOF
+listen: "127.0.0.1:$PORT"
+database: "$DB"
+title: "GC & Bird Aufgaben"
+EOF
+DB2=$(mktemp -d)/kronach.db
+CONF2=$(mktemp)
+LOG2=$(mktemp)
+cat >"$CONF2" <<EOF
+listen: "127.0.0.1:$PORT2"
+database: "$DB2"
+title: "Zielinstanz"
+EOF
 
-CALDAV_BASE_URL= CALDAV_USERNAME= CALDAV_PASSWORD= "$BIN" --addr "127.0.0.1:$PORT" --db "$DB" >"$LOG" 2>&1 &
+MISSING_CONF=$(mktemp -d)/missing.yaml
+if "$BIN" --config "$MISSING_CONF" >/dev/null 2>&1; then
+	echo "explicit missing config should fail"
+	exit 1
+fi
+
+SMTP_HOST= SMTP_USERNAME= SMTP_PASSWORD= SMTP_FROM= SMTP_PORT= \
+	CALDAV_BASE_URL= CALDAV_USERNAME= CALDAV_PASSWORD= \
+	"$BIN" --config "$CONF" >"$LOG" 2>&1 &
 PID=$!
+PID2=
 cleanup() {
 	kill "$PID" 2>/dev/null || true
+	if [ -n "$PID2" ]; then
+		kill "$PID2" 2>/dev/null || true
+		wait "$PID2" 2>/dev/null || true
+	fi
 	wait "$PID" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -20,7 +48,7 @@ i=0
 until curl -fsS "http://127.0.0.1:$PORT/healthz" >/dev/null 2>&1; do
 	i=$((i + 1))
 	if [ "$i" -gt 50 ]; then
-		echo "kronachd did not become healthy; log:"
+		echo "khd did not become healthy; log:"
 		cat "$LOG"
 		exit 1
 	fi
@@ -55,7 +83,8 @@ curl -fsS "$BASE/manifest.webmanifest" | grep -q '"display":"standalone"' || { e
 curl -fsS "$BASE/manifest.webmanifest" | grep -q '"start_url":"/"' || { echo "manifest missing start_url"; exit 1; }
 curl -fsS "$BASE/manifest.webmanifest" | grep -q '"sizes":"192x192"' || { echo "manifest missing 192 icon"; exit 1; }
 curl -fsS "$BASE/manifest.webmanifest" | grep -q '"purpose":"maskable"' || { echo "manifest missing maskable icon"; exit 1; }
-curl -fsS "$BASE/manifest.webmanifest" | grep -q '"name":"Aufgaben"' || { echo "manifest name not Aufgaben"; exit 1; }
+curl -fsS "$BASE/manifest.webmanifest" | grep -q '"name":"GC & Bird Aufgaben"' || { echo "manifest name not configured title"; exit 1; }
+curl -fsS "$BASE/manifest.webmanifest" | grep -q '"short_name":"GC & Bird Aufgaben"' || { echo "manifest short_name not configured title"; exit 1; }
 if curl -fsS "$BASE/manifest.webmanifest" | grep -q "Kronach"; then echo "manifest contains project name"; exit 1; fi
 for icon in /apple-touch-icon.png /app-icon-192.png /app-icon-512.png; do
 	[ "$(code "$BASE$icon")" = 200 ] || { echo "$icon failed"; exit 1; }
@@ -65,6 +94,8 @@ done
 curl -fsS "$BASE/sw.js" | grep -q 'kronach-static-' || { echo "service worker missing cache name"; exit 1; }
 if curl -fsS "$BASE/sw.js" | grep -q '__BUILD_HASH__'; then echo "service worker hash not injected"; exit 1; fi
 curl -fsS "$BASE/login" | grep -q 'rel="manifest" href="/manifest.webmanifest"' || { echo "login page missing manifest link"; exit 1; }
+curl -fsS "$BASE/login" | grep -q 'name="apple-mobile-web-app-title" content="GC &amp; Bird Aufgaben"' || { echo "login page missing configured apple title"; exit 1; }
+curl -fsS "$BASE/login" | grep -q '<title>Anmeldung - GC &amp; Bird Aufgaben</title>' || { echo "login page missing configured title"; exit 1; }
 curl -fsS "$BASE/login" | grep -q 'name="apple-mobile-web-app-capable" content="yes"' || { echo "login page missing apple standalone meta"; exit 1; }
 curl -fsS "$BASE/static/app.js" | grep -q 'navigator.serviceWorker.register("/sw.js"' || { echo "app.js missing service worker registration"; exit 1; }
 [ "$(code -b "$JAR" "$BASE/")" = 200 ] || { echo "dashboard failed"; exit 1; }
@@ -76,8 +107,8 @@ curl -fsS -b "$JAR" "$BASE/recent" | grep -q "Kürzlich" || { echo "recent page 
 curl -fsS -b "$JAR" "$API/tasks/3" | grep -q '"notify_email":true' || { echo "notify flag not persisted"; exit 1; }
 
 # CLI against the same live server; use a throwaway config directory.
-CLI=./kronach
-[ -x "$CLI" ] || { echo "kronach CLI binary missing"; exit 1; }
+CLI=./kh
+[ -x "$CLI" ] || { echo "kh CLI binary missing"; exit 1; }
 OLD_XDG=${XDG_CONFIG_HOME:-}
 XDG_CONFIG_HOME=$(mktemp -d)
 export XDG_CONFIG_HOME
@@ -97,6 +128,58 @@ CLI_ID=$(echo "$cli_out" | sed -n 's/.*#\([0-9][0-9]*\).*/\1/p')
 "$CLI" --script reject "$CLI_ID" --reason "nicht fertig" | grep -q "in_progress" || { echo "cli reject failed"; exit 1; }
 "$CLI" --script discard "$CLI_ID" --reason "Test beendet" | grep -q "discarded" || { echo "cli discard failed"; exit 1; }
 "$CLI" --script show "$CLI_ID" --verbose | grep -q '"state": "discarded"' || { echo "cli show failed"; exit 1; }
+
+# Full export/import between two live instances via the CLI and HTTP API.
+DUMP_FILE=$(mktemp)
+"$CLI" --script export "$DUMP_FILE" | grep -q "Exported" || { echo "cli export failed"; exit 1; }
+[ "$(stat -c '%a' "$DUMP_FILE")" = 600 ] || { echo "export file is not private"; exit 1; }
+grep -q '"format_version": 1' "$DUMP_FILE" || { echo "export missing format version"; exit 1; }
+grep -q '"password_hash"' "$DUMP_FILE" || { echo "export missing password hashes"; exit 1; }
+grep -q '"token_hash"' "$DUMP_FILE" || { echo "export missing token hashes"; exit 1; }
+grep -q '"title": "Haushalt"' "$DUMP_FILE" || { echo "export missing project"; exit 1; }
+grep -q '"title": "Testaufgabe"' "$DUMP_FILE" || { echo "export missing task"; exit 1; }
+if "$CLI" --script import "$DUMP_FILE" >/dev/null 2>&1; then
+	echo "cli import without --replace should fail"; exit 1
+fi
+[ "$(code "$API/export")" = 401 ] || { echo "unauthenticated export was not 401"; exit 1; }
+[ "$(code -b "$PEJAR" "$API/export")" = 403 ] || { echo "non-admin export was not 403"; exit 1; }
+[ "$(code -b "$PEJAR" -X POST "$API/import" --data-binary @"$DUMP_FILE")" = 403 ] || { echo "non-admin import was not 403"; exit 1; }
+
+SMTP_HOST= SMTP_USERNAME= SMTP_PASSWORD= SMTP_FROM= SMTP_PORT= \
+	CALDAV_BASE_URL= CALDAV_USERNAME= CALDAV_PASSWORD= \
+	"$BIN" --config "$CONF2" >"$LOG2" 2>&1 &
+PID2=$!
+i=0
+until curl -fsS "http://127.0.0.1:$PORT2/healthz" >/dev/null 2>&1; do
+	i=$((i + 1))
+	if [ "$i" -gt 50 ]; then
+		echo "second khd did not become healthy; log:"
+		cat "$LOG2"
+		exit 1
+	fi
+	sleep 0.1
+done
+BASE2="http://127.0.0.1:$PORT2"
+API2="$BASE2/api"
+[ "$(code -X POST "$API2/setup" -d '{"name":"Ziel","email":"ziel@example.org","password":"ziel-passwort-1"}')" = 201 ] || { echo "target setup failed"; exit 1; }
+"$CLI" --script login ziel@example.org ziel-passwort-1 --baseurl "$BASE2" >/dev/null || { echo "target cli login failed"; exit 1; }
+"$CLI" --script import "$DUMP_FILE" --replace | grep -q "Imported" || { echo "cli import failed"; exit 1; }
+# The importing admin belonged to the replaced database; the restored
+# credentials and data must work.
+"$CLI" --script login martin@example.org start-passwort-1 --baseurl "$BASE2" >/dev/null || { echo "restored login failed"; exit 1; }
+"$CLI" --script projects | grep -q "Haushalt" || { echo "restored project missing"; exit 1; }
+"$CLI" --script list --all | grep -q "Testaufgabe" || { echo "restored task missing"; exit 1; }
+"$CLI" --script users | grep -q "pe@example.org" || { echo "restored user missing"; exit 1; }
+if "$CLI" --script users | grep -q "ziel@example.org"; then echo "target admin survived replace"; exit 1; fi
+[ "$(code -X POST "$API2/login" -d '{"email":"ziel@example.org","password":"ziel-passwort-1"}')" = 401 ] || { echo "old target admin can still login"; exit 1; }
+# An invalid dump must be rejected without touching the restored data.
+BAD_DUMP=$(mktemp)
+printf '{"format_version":1}' >"$BAD_DUMP"
+if "$CLI" --script import "$BAD_DUMP" --replace >/dev/null 2>&1; then
+	echo "invalid import should fail"; exit 1
+fi
+"$CLI" --script list --all | grep -q "Testaufgabe" || { echo "invalid import damaged restored data"; exit 1; }
+[ "$(code "$API2/export")" = 401 ] || { echo "unauthenticated target export was not 401"; exit 1; }
 if "$CLI" --script calendar calendars 2>/tmp/kronach-cli-cal.err; then
 	echo "cli calendar should fail while unconfigured"; exit 1
 fi
@@ -109,4 +192,4 @@ curl -sS -b "$JAR" "$API/calendar/calendars" | grep -q "not configured" || { ech
 [ "$(code -b "$JAR" "$BASE/calendar")" = 200 ] || { echo "calendar page failed"; exit 1; }
 curl -fsS -b "$JAR" "$BASE/calendar" | grep -q "nicht konfiguriert" || { echo "calendar page missing unconfigured text"; exit 1; }
 
-echo "kronachd live battery ok"
+echo "khd live battery ok"

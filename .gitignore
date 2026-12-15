@@ -1,5 +1,9 @@
 # Binaries built by scripts/build.sh or `go build` in the repository root.
 # Anchored: an unanchored pattern would also hide cmd/<name>/ sources.
+/kh
+/kh.exe
+/khd
+/khd.exe
 /kronach
 /kronach.exe
 /kronachd

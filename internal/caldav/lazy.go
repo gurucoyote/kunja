@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// LazyClient creates the underlying CalDAV client on first use, so a kronachd
+// LazyClient creates the underlying CalDAV client on first use, so a khd
 // start does not depend on the calendar server being reachable. A failed
 // discovery is retried on the next call.
 type LazyClient struct {

@@ -32,6 +32,7 @@ type calendarDay struct {
 }
 
 type calendarPage struct {
+	AppTitle     string
 	Configured   bool
 	AllCalendars bool
 	Message      string
@@ -46,6 +47,7 @@ type calendarPage struct {
 }
 
 type eventEditPage struct {
+	AppTitle    string
 	Configured  bool
 	Message     string
 	Error       string
@@ -65,8 +67,9 @@ func (s *Server) webCalendar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page := calendarPage{
-		Message: r.URL.Query().Get("msg"),
-		From:    r.URL.Query().Get("from"),
+		AppTitle: s.appTitle(),
+		Message:  r.URL.Query().Get("msg"),
+		From:     r.URL.Query().Get("from"),
 	}
 	backend, err := s.calendar()
 	if err != nil {
@@ -196,6 +199,7 @@ func (s *Server) webCalendarEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page := eventEditPage{
+		AppTitle: s.appTitle(),
 		Message:  r.URL.Query().Get("msg"),
 		Calendar: r.URL.Query().Get("calendar"),
 		UID:      r.URL.Query().Get("uid"),
