@@ -155,6 +155,20 @@ CLI_ID=$(echo "$cli_out" | sed -n 's/.*#\([0-9][0-9]*\).*/\1/p')
 "$CLI" --script discard "$CLI_ID" --reason "Test beendet" | grep -q "discarded" || { echo "cli discard failed"; exit 1; }
 "$CLI" --script show "$CLI_ID" --verbose | grep -q '"state": "discarded"' || { echo "cli show failed"; exit 1; }
 
+# CLI user administration through the admin API.
+cli_user_out=$("$CLI" --script user-new "CLI Nutzer" cli-nutzer@example.org cli-passwort-1) || { echo "cli user-new failed"; exit 1; }
+echo "$cli_user_out" | grep -q "Created user #" || { echo "cli user-new output: $cli_user_out"; exit 1; }
+cli_admin_out=$("$CLI" --script user-new "CLI Admin" cli-admin@example.org cli-admin-passwort-1 --admin) || { echo "cli user-new --admin failed"; exit 1; }
+echo "$cli_admin_out" | grep -q "Created user #" || { echo "cli user-new admin output: $cli_admin_out"; exit 1; }
+cli_users=$("$CLI" --script users) || { echo "cli users failed"; exit 1; }
+echo "$cli_users" | grep -q "cli-nutzer@example.org>" || { echo "cli users missing created user"; exit 1; }
+if echo "$cli_users" | grep "cli-nutzer@example.org>" | grep -q "(admin)"; then echo "regular user became admin"; exit 1; fi
+echo "$cli_users" | grep -q "cli-admin@example.org> (admin)" || { echo "cli users missing admin flag"; exit 1; }
+cli_password_out=$("$CLI" --script user-password cli-nutzer@example.org cli-passwort-neu-2) || { echo "cli user-password failed"; exit 1; }
+echo "$cli_password_out" | grep -q "Password changed" || { echo "cli user-password output: $cli_password_out"; exit 1; }
+[ "$(code -X POST "$API/login" -d '{"email":"cli-nutzer@example.org","password":"cli-passwort-neu-2"}')" = 200 ] || { echo "new password login failed"; exit 1; }
+[ "$(code -X POST "$API/login" -d '{"email":"cli-nutzer@example.org","password":"cli-passwort-1"}')" = 401 ] || { echo "old password still works"; exit 1; }
+
 # Full export/import between two live instances via the CLI and HTTP API.
 DUMP_FILE=$(mktemp)
 "$CLI" --script export "$DUMP_FILE" | grep -q "Exported" || { echo "cli export failed"; exit 1; }

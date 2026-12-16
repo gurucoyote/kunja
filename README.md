@@ -97,7 +97,19 @@ noch die alte Version zeigt.
 `start`, `finish`, `reject`, `reopen` und `discard` bewegen die Aufgabe durch
 den Lebenszyklus; `edit` ändert nur Inhalte. `projects`, `project-new`,
 `project-archive`, `project-unarchive`, `users` und `me` runden den Ablauf ab.
-Ohne `--script` startet nach dem Befehl die interaktive Eingabe.
+
+Benutzerverwaltung (Admin):
+
+    ./kh --script user-new "Pe" pe@example.org --admin
+    ./kh --script user-password pe@example.org
+    ./kh --script user-password 2
+
+`user-new NAME EMAIL [PASSWORD]` legt einen Nutzer an (`--admin` macht ihn zum
+Admin), `user-password USER [PASSWORD]` setzt das Passwort eines Nutzers (ID,
+E-Mail oder Name). Ohne Passwortangabe kommt eine verdeckte Terminalabfrage;
+als Argument eignen sich die Befehle für Skripte. Ein Admin kann jedes Passwort
+zurücksetzen, andere Nutzer nur ihr eigenes. Ohne `--script` startet nach dem
+Befehl die interaktive Eingabe.
 
 Der Kalender nutzt dieselbe API:
 

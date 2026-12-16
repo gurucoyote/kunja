@@ -164,6 +164,19 @@ func (c *trackerClient) users(ctx context.Context) ([]apiUser, error) {
 	return out, err
 }
 
+func (c *trackerClient) createUser(ctx context.Context, name, email, password string, admin bool) (apiUser, error) {
+	var out apiUser
+	err := c.request(ctx, http.MethodPost, "/api/users", map[string]any{
+		"name": name, "email": email, "password": password, "is_admin": admin,
+	}, &out)
+	return out, err
+}
+
+func (c *trackerClient) setUserPassword(ctx context.Context, id int64, password string) error {
+	return c.request(ctx, http.MethodPost, fmt.Sprintf("/api/users/%d/password", id),
+		map[string]string{"password": password}, nil)
+}
+
 func (c *trackerClient) projects(ctx context.Context, archived bool) ([]apiProject, error) {
 	path := "/api/projects"
 	if archived {
