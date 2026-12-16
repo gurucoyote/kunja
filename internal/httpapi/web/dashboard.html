@@ -27,10 +27,13 @@
 {{end}}<a href="{{$.BasePath}}recent">Kürzlich</a><a href="{{$.BasePath}}calendar">Kalender</a></nav>
 <main>
 <form class="quick-add" method="post" action="{{$.BasePath}}tasks">
-<input type="hidden" name="project_id" value="{{.QuickProjectID}}">
 <input type="hidden" name="next" value="{{.Next}}">
 <label for="qtitle">add task</label>
 <input id="qtitle" name="title" type="text" autocomplete="off" required>
+<label for="qproject">Projekt</label>
+<select id="qproject" name="project_id" required>
+{{range .Tabs}}<option value="{{.ID}}"{{if eq .ID $.QuickProjectID}} selected{{end}}>{{.Title}}</option>
+{{end}}</select>
 <label for="qpriority">Priorität</label>
 <select id="qpriority" name="priority">
 <option value="1">Hoch</option>

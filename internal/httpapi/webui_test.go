@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -204,6 +205,67 @@ func TestDashboardQuickAddAndFinish(t *testing.T) {
 	}
 	if !strings.Contains(body, "nichts offen") {
 		t.Errorf("missing empty state")
+	}
+}
+
+func TestDashboardProjectSelect(t *testing.T) {
+	c, store := newWeb(t)
+	c.setup()
+	api := &apiClient{t: t, base: c.base, client: c.client}
+	haushalt := api.do("POST", "/api/projects", map[string]any{"title": "Haushalt"}, 201)
+	garten := api.do("POST", "/api/projects", map[string]any{"title": "Garten"}, 201)
+	archiv := api.do("POST", "/api/projects", map[string]any{"title": "Archiv"}, 201)
+	if err := store.SetProjectArchived(t.Context(), id(archiv["id"]), true); err != nil {
+		t.Fatalf("archive project: %v", err)
+	}
+	haushaltID := id(haushalt["id"])
+	gartenID := id(garten["id"])
+	archivID := id(archiv["id"])
+
+	status, body := c.get("/")
+	if status != 200 {
+		t.Fatalf("dashboard status = %d", status)
+	}
+	for _, want := range []string{
+		`<label for="qproject">Projekt</label>`,
+		`<select id="qproject" name="project_id" required>`,
+		`<option value="` + strconv.FormatInt(gartenID, 10) + `" selected>Garten</option>`,
+		`<option value="` + strconv.FormatInt(haushaltID, 10) + `">Haushalt</option>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("dashboard missing project select fragment %q", want)
+		}
+	}
+	if strings.Contains(body, `<option value="`+strconv.FormatInt(archivID, 10)+`">Archiv</option>`) {
+		t.Errorf("archived project appears in quick-add select")
+	}
+	if strings.Contains(body, `<input type="hidden" name="project_id"`) {
+		t.Errorf("quick-add still has hidden project_id")
+	}
+
+	// A project tab preselects its project even when the cookie differs.
+	status, body = c.get("/?project=" + strconv.FormatInt(haushaltID, 10))
+	if status != 200 {
+		t.Fatalf("project dashboard status = %d", status)
+	}
+	if !strings.Contains(body, `<option value="`+strconv.FormatInt(haushaltID, 10)+`" selected>Haushalt</option>`) {
+		t.Errorf("project tab did not preselect Haushalt")
+	}
+
+	// Submitting the select creates the task in the chosen project and stores it as last used.
+	status, body = c.post("/tasks", url.Values{
+		"title": {"Blumen gießen"}, "priority": {"2"}, "project_id": {strconv.FormatInt(haushaltID, 10)},
+	})
+	if status != 200 || !strings.Contains(body, "Angelegt: Blumen gießen") {
+		t.Fatalf("quick add selected project status=%d body=%s", status, body)
+	}
+	task := api.do("GET", "/api/tasks/1", nil, 200)
+	if id(task["project_id"]) != haushaltID {
+		t.Errorf("task project = %v, want %d", task["project_id"], haushaltID)
+	}
+	status, body = c.get("/")
+	if status != 200 || !strings.Contains(body, `<option value="`+strconv.FormatInt(haushaltID, 10)+`" selected>Haushalt</option>`) {
+		t.Errorf("last-used project was not preselected after quick add")
 	}
 }
 

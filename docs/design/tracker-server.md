@@ -149,8 +149,10 @@ rule above: overdue, reminder reached, priority, due date, age.
   everyone approved, then leaves the dashboard.
 - Quick add: a single "add task" row directly on the dashboard, with the
   title input and an optional priority selector (default Normal), so a task
-  can be captured in one line without opening a form. Project defaults to
-  the last used or the only active project; details can be added later.
+  can be captured in one line without opening a form. The quick-add form has
+  visible Projekt and Priorität selects; the project defaults to the last used
+  project, the current project tab, or the only active project, and can be
+  changed for that task. Details can be added later.
 - Visual direction: calm, uncluttered, zen. Generous whitespace, clear
   hierarchy, subtle dividers and restrained colour. Normal-size readable
   typography for a sighted viewer (Pe); no oversized text, no loud colours

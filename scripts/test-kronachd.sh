@@ -125,7 +125,11 @@ curl -fsS "$BASE/login" | grep -q 'name="apple-mobile-web-app-capable" content="
 curl -fsS "$BASE/static/app.js" | grep -q 'meta\[name="base-path"\]' || { echo "app.js missing base-path meta lookup"; exit 1; }
 curl -fsS "$BASE/static/app.js" | grep -q 'navigator.serviceWorker.register(basePath + "sw.js"' || { echo "app.js missing service worker registration"; exit 1; }
 [ "$(code -b "$JAR" "$BASE/")" = 200 ] || { echo "dashboard failed"; exit 1; }
-curl -fsS -b "$JAR" "$BASE/" | grep -q "Haushalt" || { echo "dashboard missing project tab"; exit 1; }
+DASHBOARD_HTML=$(curl -fsS -b "$JAR" "$BASE/")
+echo "$DASHBOARD_HTML" | grep -q "Haushalt" || { echo "dashboard missing project tab"; exit 1; }
+echo "$DASHBOARD_HTML" | grep -q '<select id="qproject" name="project_id" required>' || { echo "dashboard missing project select"; exit 1; }
+echo "$DASHBOARD_HTML" | grep -q '<option value="1" selected>Haushalt</option>' || { echo "dashboard project select not preselected"; exit 1; }
+if echo "$DASHBOARD_HTML" | grep -q 'type="hidden" name="project_id"'; then echo "dashboard still has hidden project_id"; exit 1; fi
 curl -fsSL -b "$JAR" -c "$JAR" "$BASE/tasks" -d "title=Webaufgabe&priority=2&project_id=1" | grep -q "Angelegt: Webaufgabe" || { echo "quick add failed"; exit 1; }
 curl -fsS -b "$JAR" "$API/tasks?view=recent" | grep -q "Testaufgabe" || { echo "recent api missing closed task"; exit 1; }
 curl -fsS -b "$JAR" "$BASE/recent" | grep -q "Kürzlich" || { echo "recent page failed"; exit 1; }
