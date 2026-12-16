@@ -293,6 +293,28 @@ func expandSeries(master ical.Event, overrides []ical.Event, start, end time.Tim
 	return out
 }
 
+// AllDayLastDay returns the inclusive last day of an all-day event from the
+// exclusive iCal DTEND date, or "" when the end is missing, invalid, or not
+// after the start. Dates are YYYY-MM-DD; a longer timestamp uses its date part.
+func AllDayLastDay(start, end string) string {
+	if len(start) < 10 || len(end) < 10 {
+		return ""
+	}
+	s, err := time.Parse("2006-01-02", start[:10])
+	if err != nil {
+		return ""
+	}
+	e, err := time.Parse("2006-01-02", end[:10])
+	if err != nil {
+		return ""
+	}
+	last := e.AddDate(0, 0, -1)
+	if last.Before(s) {
+		return ""
+	}
+	return last.Format("2006-01-02")
+}
+
 // daysBetween counts calendar days from start's date to end's date.
 func daysBetween(start, end time.Time) int {
 	a := time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, time.UTC)

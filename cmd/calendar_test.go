@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCalendarAPIClient(t *testing.T) {
@@ -83,6 +84,27 @@ func TestCalendarAPIClient(t *testing.T) {
 	}
 	if gotMethod != http.MethodDelete || !strings.Contains(gotPath, "/api/calendar/events/u1") || !strings.Contains(gotPath, "calendar=Privat") {
 		t.Fatalf("delete method=%s path=%s", gotMethod, gotPath)
+	}
+}
+
+func TestEventWhenAllDayUsesInclusiveLastDay(t *testing.T) {
+	start := time.Date(2026, 12, 16, 10, 0, 0, 0, time.Local)
+	end := start.Add(time.Hour)
+	cases := []struct {
+		name string
+		ev   calendarEvent
+		want string
+	}{
+		{"multi-day all-day", calendarEvent{Start: "2026-12-23", End: "2026-12-28", AllDay: true}, "2026-12-23 (all day, until 2026-12-27)"},
+		{"one-day all-day", calendarEvent{Start: "2026-12-23", End: "2026-12-24", AllDay: true}, "2026-12-23 (all day)"},
+		{"missing end", calendarEvent{Start: "2026-12-23", AllDay: true}, "2026-12-23 (all day)"},
+		{"invalid end", calendarEvent{Start: "2026-12-23", End: "tomorrow", AllDay: true}, "2026-12-23 (all day)"},
+		{"timed", calendarEvent{Start: localRFC3339(start), End: localRFC3339(end)}, "16.12. 10:00-11:00"},
+	}
+	for _, tc := range cases {
+		if got := eventWhen(tc.ev); got != tc.want {
+			t.Errorf("%s: eventWhen = %q, want %q", tc.name, got, tc.want)
+		}
 	}
 }
 

@@ -535,6 +535,39 @@ func TestCalendarOwnerLabelAndShareCount(t *testing.T) {
 	}
 }
 
+func TestCalendarWebAllDayShowsInclusiveLastDay(t *testing.T) {
+	backend := &fakeCalendarBackend{
+		calendars: []caldav.Calendar{
+			{ID: "Privat", Name: "Privat", URL: "/cal/privat/", Owner: "Martin Example"},
+		},
+		eventsByCalendar: map[string][]caldav.EventSummary{
+			"Privat": {
+				{UID: "trier", Summary: "Unterkunft Trier", Start: "2026-12-23", End: "2026-12-28", AllDay: true, Calendar: "Privat"},
+				{UID: "single", Summary: "Geburtstag", Start: "2026-12-24", End: "2026-12-25", AllDay: true, Calendar: "Privat"},
+			},
+		},
+	}
+	web, _, _ := newCalendarEnv(t, backend)
+	status, body := web.get("/calendar?calendar=Privat&from=2026-12-21")
+	if status != 200 {
+		t.Fatalf("GET calendar = %d", status)
+	}
+	for _, want := range []string{
+		`<span class="time">ganztägig bis 2026-12-27</span>`,
+		`aria-label="ganztägig bis 2026-12-27: Unterkunft Trier"`,
+		`<span class="time">ganztägig</span>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("calendar page missing %q", want)
+		}
+	}
+	for _, unwanted := range []string{"ganztägig bis 2026-12-28", "ganztägig bis 2026-12-24"} {
+		if strings.Contains(body, unwanted) {
+			t.Errorf("calendar page still shows wrong all-day end %q", unwanted)
+		}
+	}
+}
+
 func TestCalendarWeb(t *testing.T) {
 	backend := &fakeCalendarBackend{
 		calendars: []caldav.Calendar{

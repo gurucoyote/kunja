@@ -39,6 +39,24 @@ END:VEVENT
 END:VCALENDAR`
 }
 
+func TestAllDayLastDay(t *testing.T) {
+	cases := []struct {
+		name, start, end, want string
+	}{
+		{"multi-day stay", "2026-12-23", "2026-12-28", "2026-12-27"},
+		{"one day", "2026-12-07", "2026-12-08", "2026-12-07"},
+		{"zero length", "2026-12-23", "2026-12-23", ""},
+		{"missing end", "2026-12-23", "", ""},
+		{"invalid end", "2026-12-23", "tomorrow", ""},
+		{"end before start", "2026-12-23", "2026-12-20", ""},
+	}
+	for _, tc := range cases {
+		if got := AllDayLastDay(tc.start, tc.end); got != tc.want {
+			t.Errorf("%s: AllDayLastDay(%q, %q) = %q, want %q", tc.name, tc.start, tc.end, got, tc.want)
+		}
+	}
+}
+
 func multistatusWith(ics string) string {
 	return `<?xml version="1.0"?>
 <d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">

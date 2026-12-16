@@ -141,7 +141,9 @@ aus der Kalender-URL angehängt (z. B. `Privat [17DC73C8]`), und die Kennung
 sorgt auch dafür, dass der richtige Kalender geöffnet wird. Nach dem Speichern
 eines neuen Termins bleibt man in „Alle geteilten“ und in der angezeigten
 Woche, wenn der gewählte Kalender dort sichtbar ist; sonst öffnet sich dieser
-Kalender.
+Kalender. Bei mehrtägigen Ganztagsterminen liefert die API `end` als exklusives
+iCal-Ende; die Webansicht und `kh calendar events` zeigen den letzten Tag
+einschließlich (z. B. `ganztägig bis 2026-12-27` bzw. `until 2026-12-27`).
 
 ## Export und Import
 

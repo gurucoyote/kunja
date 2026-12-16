@@ -464,7 +464,10 @@ planning and scheduling next to the tasks.
   stable reference (short ID, URL fallback) in `?calendar=` and form values so
   selecting a duplicate reaches the correct calendar; unique names keep the
   plain name. The calendar list API keeps the detailed sharing metadata
-  (`owner`, `shares`).
+  (`owner`, `shares`). For all-day events `end` is the exclusive iCal DTEND;
+  `caldav.AllDayLastDay` converts it to the inclusive last day for web labels
+  (`ganztägig bis 2026-12-27`) and `kh calendar events` (`all day, until
+  2026-12-27`), while the raw API value stays exclusive for round-tripping.
 - Web UI, CLI and MCP consume the API like every other endpoint; no client
   talks CalDAV directly. MCP exposes the calendar tools for agents.
 - Later: matching due dates with existing events.

@@ -382,6 +382,9 @@ func eventDate(stamp string) string {
 
 func eventTimeLabel(ev caldav.EventSummary) string {
 	if ev.AllDay || len(ev.Start) == 10 {
+		if last := caldav.AllDayLastDay(ev.Start, ev.End); last != "" && last != eventDate(ev.Start) {
+			return "ganztägig bis " + last
+		}
 		return "ganztägig"
 	}
 	start, err := time.Parse(time.RFC3339, ev.Start)

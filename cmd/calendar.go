@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gurucoyote/kronach/internal/caldav"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -515,9 +516,8 @@ func localDate(s string) string {
 func eventWhen(ev calendarEvent) string {
 	if ev.AllDay || len(ev.Start) == 10 {
 		start := localDate(ev.Start)
-		end := localDate(ev.End)
-		if end != "" && end != nextDay(start) {
-			return fmt.Sprintf("%s (all day, until %s)", start, end)
+		if last := caldav.AllDayLastDay(start, ev.End); last != "" && last != start {
+			return fmt.Sprintf("%s (all day, until %s)", start, last)
 		}
 		return start + " (all day)"
 	}
@@ -530,14 +530,6 @@ func eventWhen(ev calendarEvent) string {
 		return fmt.Sprintf("%s %s-%s", start.Local().Format("02.01."), start.Local().Format("15:04"), end.Local().Format("15:04"))
 	}
 	return start.Local().Format("02.01. 15:04")
-}
-
-func nextDay(date string) string {
-	t, err := time.Parse("2006-01-02", date)
-	if err != nil {
-		return ""
-	}
-	return t.AddDate(0, 0, 1).Format("2006-01-02")
 }
 
 func eventExtras(ev calendarEvent) string {
