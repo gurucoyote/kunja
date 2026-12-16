@@ -441,6 +441,13 @@ planning and scheduling next to the tasks.
 - Web UI: accessible calendar view (day/week list, one event per row as one
   element, native forms with explicit Save and Cancel, same rules as the task
   dashboard), plus events on the task dashboard next to tasks with dates.
+  The default view "Alle geteilten" merges events from calendars visible to at
+  least two users (a foreign calendar, or an owned calendar with an accepted
+  share) and labels each event with its calendar. Below the calendar tabs,
+  calendars with events in the chosen period come first; calendars without
+  events in the period are in the collapsed "Weitere" disclosure. The
+  "Neuer Termin" form stays below the event list and has a labelled calendar
+  select. Single calendars keep the `?calendar=<name>` view.
 - Web UI, CLI and MCP consume the API like every other endpoint; no client
   talks CalDAV directly. MCP exposes the calendar tools for agents.
 - Later: matching due dates with existing events.

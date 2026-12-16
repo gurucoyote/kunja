@@ -315,7 +315,7 @@ func TestBasePathCookieScopedLogout(t *testing.T) {
 
 func TestBasePathCalendarPagesUsePrefix(t *testing.T) {
 	backend := &fakeCalendarBackend{
-		calendars: []caldav.Calendar{{ID: "Privat", Name: "Privat", URL: "/cal/privat/"}},
+		calendars: []caldav.Calendar{{ID: "Privat", Name: "Privat", URL: "/cal/privat/", Foreign: true}},
 		events: []caldav.EventSummary{{
 			UID: "ev-1", Summary: "Zahnarzt", Calendar: "Privat",
 			Start: "2026-12-16T10:00:00+01:00", End: "2026-12-16T11:00:00+01:00",

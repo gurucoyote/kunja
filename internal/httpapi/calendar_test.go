@@ -21,7 +21,9 @@ type fakeCalendarBackend struct {
 	err       error
 	calendars []caldav.Calendar
 	events    []caldav.EventSummary
-	foundUID  string
+	// eventsByCalendar overrides events per calendar when non-nil.
+	eventsByCalendar map[string][]caldav.EventSummary
+	foundUID         string
 
 	lastCalendar    string
 	lastStart       time.Time
@@ -43,6 +45,13 @@ func (f *fakeCalendarBackend) ListCalendars(context.Context) ([]caldav.Calendar,
 	return f.calendars, nil
 }
 
+func (f *fakeCalendarBackend) ListCalendarsWithSharing(context.Context) ([]caldav.Calendar, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.calendars, nil
+}
+
 func (f *fakeCalendarBackend) ListEvents(_ context.Context, calendarID string, start, end time.Time) ([]caldav.EventSummary, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -51,6 +60,9 @@ func (f *fakeCalendarBackend) ListEvents(_ context.Context, calendarID string, s
 	f.lastEnd = end
 	if f.err != nil {
 		return nil, f.err
+	}
+	if f.eventsByCalendar != nil {
+		return f.eventsByCalendar[calendarID], nil
 	}
 	return f.events, nil
 }
@@ -225,14 +237,148 @@ func TestCalendarAPI(t *testing.T) {
 	}
 }
 
+func TestCalendarSharedMultiView(t *testing.T) {
+	backend := &fakeCalendarBackend{
+		calendars: []caldav.Calendar{
+			{ID: "Leer", Name: "Leer", URL: "/cal/leer/"},
+			{ID: "Privat", Name: "Privat", URL: "/cal/privat/"},
+			{ID: "Familie", Name: "Familie", URL: "/cal/familie/", Shares: []caldav.Share{{Email: "pe@example.org", Access: "read-write", Accepted: true}}},
+			{ID: "Arbeit", Name: "Arbeit", URL: "/cal/arbeit/", Foreign: true},
+			{ID: "Pending", Name: "Pending", URL: "/cal/pending/", Shares: []caldav.Share{{Email: "other@example.org", Access: "read", Accepted: false}}},
+			{ID: "GeteiltLeer", Name: "GeteiltLeer", URL: "/cal/geteiltleer/", Foreign: true},
+		},
+		eventsByCalendar: map[string][]caldav.EventSummary{
+			"Privat":  {{UID: "p1", Summary: "Privattermin", Start: "2026-12-16T10:00:00+01:00", End: "2026-12-16T11:00:00+01:00"}},
+			"Familie": {{UID: "f1", Summary: "Familietermin", Start: "2026-12-16T11:00:00+01:00", End: "2026-12-16T12:00:00+01:00"}},
+			"Arbeit":  {{UID: "a1", Summary: "Arbeitstermin", Start: "2026-12-16T09:00:00+01:00", End: "2026-12-16T10:00:00+01:00"}},
+			"Pending": {{UID: "n1", Summary: "Pendingtermin", Start: "2026-12-16T12:00:00+01:00", End: "2026-12-16T13:00:00+01:00"}},
+		},
+	}
+	web, _, _ := newCalendarEnv(t, backend)
+
+	status, body := web.get("/calendar")
+	if status != 200 {
+		t.Fatalf("GET /calendar = %d", status)
+	}
+	for _, want := range []string{
+		`<span class="context">Alle geteilten</span>`,
+		`href="/calendar?from=2026-12-15" aria-current="page">Alle geteilten</a>`,
+		`<select id="c-calendar" name="calendar" required>`,
+		`<option value="Familie" selected>Familie</option>`,
+		`<option value="Privat">Privat</option>`,
+		`<details class="more-calendars">`,
+		`<summary>Weitere</summary>`,
+		`<span class="calendar">Familie</span>`,
+		`<span class="calendar">Arbeit</span>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("shared calendar page missing %q", want)
+		}
+	}
+	if strings.Contains(body, "Privattermin") || strings.Contains(body, "Pendingtermin") {
+		t.Errorf("non-shared calendar event appears in shared view")
+	}
+	if got := strings.Count(body, `class="event-row"`); got != 2 {
+		t.Errorf("shared event row count = %d, want 2", got)
+	}
+	if strings.Index(body, "Arbeitstermin") > strings.Index(body, "Familietermin") {
+		t.Errorf("shared events not sorted by time")
+	}
+	idxWeitere := strings.Index(body, "<summary>Weitere</summary>")
+	idxPrivatTab := strings.Index(body, "calendar?calendar=Privat")
+	idxFamilieTab := strings.Index(body, "calendar?calendar=Familie")
+	idxArbeitTab := strings.Index(body, "calendar?calendar=Arbeit")
+	idxLeerTab := strings.Index(body, "calendar?calendar=Leer")
+	idxPendingTab := strings.Index(body, "calendar?calendar=Pending")
+	idxGeteiltLeerTab := strings.Index(body, "calendar?calendar=GeteiltLeer")
+	if idxWeitere < 0 || idxPrivatTab < 0 || idxFamilieTab < 0 || idxArbeitTab < 0 ||
+		idxLeerTab < 0 || idxPendingTab < 0 || idxGeteiltLeerTab < 0 {
+		t.Fatalf("missing calendar navigation links (weitere=%d privat=%d familie=%d arbeit=%d leer=%d pending=%d geteiltleer=%d)",
+			idxWeitere, idxPrivatTab, idxFamilieTab, idxArbeitTab, idxLeerTab, idxPendingTab, idxGeteiltLeerTab)
+	}
+	for _, idx := range []int{idxPrivatTab, idxFamilieTab, idxArbeitTab, idxPendingTab} {
+		if idx > idxWeitere {
+			t.Errorf("calendar with events placed after Weitere")
+		}
+	}
+	for _, idx := range []int{idxLeerTab, idxGeteiltLeerTab} {
+		if idx < idxWeitere {
+			t.Errorf("calendar without events placed before Weitere")
+		}
+	}
+	if !(idxPrivatTab < idxFamilieTab && idxFamilieTab < idxArbeitTab && idxArbeitTab < idxPendingTab) {
+		t.Errorf("event calendars did not keep calendar order")
+	}
+
+	// The new appointment form must be below the actual appointments.
+	idxEvent := strings.Index(body, "Familietermin")
+	idxForm := strings.Index(body, "<h2>Neuer Termin</h2>")
+	idxLastDay := strings.LastIndex(body, `<section class="calendar-day">`)
+	if idxEvent < 0 || idxForm < 0 || idxLastDay < 0 {
+		t.Fatalf("missing event/form markers: event=%d form=%d day=%d", idxEvent, idxForm, idxLastDay)
+	}
+	if idxForm < idxLastDay || idxForm < idxEvent {
+		t.Errorf("new appointment form is not below the events")
+	}
+
+	// A single calendar shows only its own events and hides the calendar label.
+	status, body = web.get("/calendar?calendar=Privat")
+	if status != 200 {
+		t.Fatalf("GET /calendar?calendar=Privat = %d", status)
+	}
+	if !strings.Contains(body, "Privattermin") || strings.Contains(body, "Familietermin") || strings.Contains(body, "Arbeitstermin") {
+		t.Errorf("single calendar view did not filter events")
+	}
+	if got := strings.Count(body, `class="event-row"`); got != 1 {
+		t.Errorf("single calendar event row count = %d, want 1", got)
+	}
+	if strings.Contains(body, `<span class="calendar">`) {
+		t.Errorf("single calendar view shows calendar label")
+	}
+	if !strings.Contains(body, `<option value="Privat" selected>Privat</option>`) {
+		t.Errorf("single calendar form does not preselect Privat")
+	}
+	if !strings.Contains(body, `href="/calendar?calendar=Privat&amp;from=2026-12-15" aria-current="page">Privat</a>`) {
+		t.Errorf("single calendar tab is not marked current")
+	}
+	if !strings.Contains(body, `href="/calendar?calendar=Privat&amp;from=2026-12-22"`) {
+		t.Errorf("next week link did not preserve selected calendar")
+	}
+
+	// The chosen period changes which calendars have events and their order.
+	backend.mu.Lock()
+	backend.eventsByCalendar = map[string][]caldav.EventSummary{
+		"Arbeit": {{UID: "a2", Summary: "Arbeitstermin", Start: "2026-12-23T09:00:00+01:00", End: "2026-12-23T10:00:00+01:00"}},
+	}
+	backend.mu.Unlock()
+	status, body = web.get("/calendar?from=2026-12-22")
+	if status != 200 {
+		t.Fatalf("GET /calendar?from=2026-12-22 = %d", status)
+	}
+	idxWeitere = strings.Index(body, "<summary>Weitere</summary>")
+	idxArbeitTab = strings.Index(body, "calendar?calendar=Arbeit")
+	idxPrivatTab = strings.Index(body, "calendar?calendar=Privat")
+	if idxWeitere < 0 || idxArbeitTab < 0 || idxPrivatTab < 0 {
+		t.Fatalf("missing period navigation markers")
+	}
+	if idxArbeitTab > idxWeitere || idxPrivatTab < idxWeitere {
+		t.Errorf("calendar tabs did not reorder for the chosen period")
+	}
+	if !strings.Contains(body, "Arbeitstermin") || strings.Contains(body, "Familietermin") {
+		t.Errorf("chosen period events wrong")
+	}
+}
+
 func TestCalendarWeb(t *testing.T) {
 	backend := &fakeCalendarBackend{
 		calendars: []caldav.Calendar{
-			{ID: "Privat", Name: "Privat", URL: "/cal/privat/"},
+			{ID: "Privat", Name: "Privat", URL: "/cal/privat/", Shares: []caldav.Share{{Email: "pe@example.org", Access: "read-write", Accepted: true}}},
 			{ID: "Arbeit", Name: "Arbeit", URL: "/cal/arbeit/"},
 		},
-		events: []caldav.EventSummary{
-			{UID: "ev-1", Summary: "Zahnarzt", Start: "2026-12-16T10:00:00+01:00", End: "2026-12-16T11:00:00+01:00", Location: "Praxis", Calendar: "Privat"},
+		eventsByCalendar: map[string][]caldav.EventSummary{
+			"Privat": {
+				{UID: "ev-1", Summary: "Zahnarzt", Start: "2026-12-16T10:00:00+01:00", End: "2026-12-16T11:00:00+01:00", Location: "Praxis", Calendar: "Privat"},
+			},
 		},
 	}
 	web, _, _ := newCalendarEnv(t, backend)

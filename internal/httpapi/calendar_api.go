@@ -15,6 +15,7 @@ import (
 // CalendarBackend is the part of the CalDAV client the HTTP layer uses.
 type CalendarBackend interface {
 	ListCalendars(ctx context.Context) ([]caldav.Calendar, error)
+	ListCalendarsWithSharing(ctx context.Context) ([]caldav.Calendar, error)
 	ListEvents(ctx context.Context, calendarID string, start, end time.Time) ([]caldav.EventSummary, error)
 	CreateEvent(ctx context.Context, calendarID string, params caldav.CreateParams) (string, error)
 	UpdateEvent(ctx context.Context, calendarID, uid string, params caldav.UpdateParams) error

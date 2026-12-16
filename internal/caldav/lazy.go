@@ -42,6 +42,14 @@ func (l *LazyClient) ListCalendars(ctx context.Context) ([]Calendar, error) {
 	return client.ListCalendars(ctx)
 }
 
+func (l *LazyClient) ListCalendarsWithSharing(ctx context.Context) ([]Calendar, error) {
+	client, err := l.get()
+	if err != nil {
+		return nil, err
+	}
+	return client.ListCalendarsWithSharing(ctx)
+}
+
 func (l *LazyClient) ListEvents(ctx context.Context, calendarID string, start, end time.Time) ([]EventSummary, error) {
 	client, err := l.get()
 	if err != nil {

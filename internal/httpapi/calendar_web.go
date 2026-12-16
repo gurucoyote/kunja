@@ -31,20 +31,39 @@ type calendarDay struct {
 	Events []calendarEventRow
 }
 
+// calendarIsShared reports whether at least two users can see the calendar:
+// a foreign calendar is shared with this account, and an owned calendar with
+// at least one accepted share is shared with that person.
+func calendarIsShared(c caldav.Calendar) bool {
+	if c.Foreign {
+		return true
+	}
+	for _, share := range c.Shares {
+		if share.Accepted {
+			return true
+		}
+	}
+	return false
+}
+
 type calendarPage struct {
-	AppTitle     string
-	BasePath     string
-	Configured   bool
-	AllCalendars bool
-	Message      string
-	Error        string
-	Calendars    []calendarTabView
-	Calendar     string
-	From         string
-	To           string
-	PrevFrom     string
-	NextFrom     string
-	Days         []calendarDay
+	AppTitle      string
+	BasePath      string
+	Configured    bool
+	SharedView    bool
+	Message       string
+	Error         string
+	Context       string
+	Calendars     []calendarTabView
+	MoreCalendars []calendarTabView
+	FormCalendars []calendarTabView
+	Calendar      string
+	From          string
+	To            string
+	PrevFrom      string
+	NextFrom      string
+	ShowCalendar  bool
+	Days          []calendarDay
 }
 
 type eventEditPage struct {
@@ -71,6 +90,7 @@ func (s *Server) webCalendar(w http.ResponseWriter, r *http.Request) {
 	page := calendarPage{
 		AppTitle: s.appTitle(),
 		BasePath: s.webBase(),
+		Context:  "Kalender",
 		Message:  r.URL.Query().Get("msg"),
 		From:     r.URL.Query().Get("from"),
 	}
@@ -81,20 +101,19 @@ func (s *Server) webCalendar(w http.ResponseWriter, r *http.Request) {
 	}
 	page.Configured = true
 	ctx := r.Context()
-	cals, err := backend.ListCalendars(ctx)
+	cals, err := backend.ListCalendarsWithSharing(ctx)
 	if err != nil {
 		page.Error = "Kalender nicht erreichbar: " + err.Error()
 		renderTemplate(w, "calendar.html", page)
 		return
 	}
-	calendarName := r.URL.Query().Get("calendar")
-	if calendarName == "" && len(cals) > 0 {
-		calendarName = cals[0].Name
-	}
-	page.Calendar = calendarName
-	page.AllCalendars = r.URL.Query().Get("calendar") == ""
-	for _, c := range cals {
-		page.Calendars = append(page.Calendars, calendarTabView{Name: c.Name, Current: c.Name == calendarName})
+	selected := r.URL.Query().Get("calendar")
+	page.Calendar = selected
+	page.SharedView = selected == ""
+	if page.SharedView {
+		page.Context = "Alle geteilten"
+	} else {
+		page.Context = selected
 	}
 
 	now := s.Now().In(time.Local)
@@ -115,27 +134,74 @@ func (s *Server) webCalendar(w http.ResponseWriter, r *http.Request) {
 	page.PrevFrom = from.AddDate(0, 0, -7).Format(tracker.DateLayout)
 	page.NextFrom = from.AddDate(0, 0, 7).Format(tracker.DateLayout)
 
-	events, err := backend.ListEvents(ctx, calendarName, from, end)
-	if err != nil {
-		page.Error = "Kalender nicht erreichbar: " + err.Error()
-		renderTemplate(w, "calendar.html", page)
-		return
+	eventsByCalendar := make(map[string][]caldav.EventSummary, len(cals))
+	hasEvents := make(map[string]bool, len(cals))
+	for _, cal := range cals {
+		events, err := backend.ListEvents(ctx, cal.Name, from, end)
+		if err != nil {
+			page.Error = "Kalender nicht erreichbar: " + err.Error()
+			renderTemplate(w, "calendar.html", page)
+			return
+		}
+		eventsByCalendar[cal.Name] = events
+		if len(events) > 0 {
+			hasEvents[cal.Name] = true
+		}
 	}
+	for _, cal := range cals {
+		tab := calendarTabView{Name: cal.Name, Current: !page.SharedView && cal.Name == selected}
+		if hasEvents[cal.Name] {
+			page.Calendars = append(page.Calendars, tab)
+		} else {
+			page.MoreCalendars = append(page.MoreCalendars, tab)
+		}
+	}
+	formCalendar := selected
+	if formCalendar == "" {
+		for _, cal := range cals {
+			if calendarIsShared(cal) {
+				formCalendar = cal.Name
+				break
+			}
+		}
+	}
+	if formCalendar == "" && len(cals) > 0 {
+		formCalendar = cals[0].Name
+	}
+	for _, cal := range cals {
+		page.FormCalendars = append(page.FormCalendars, calendarTabView{
+			Name: cal.Name, Current: cal.Name == formCalendar,
+		})
+	}
+
+	page.ShowCalendar = page.SharedView
 	byDay := map[string][]calendarEventRow{}
-	for _, ev := range events {
-		date := eventDate(ev.Start)
-		if date == "" {
+	for _, cal := range cals {
+		if page.SharedView {
+			if !calendarIsShared(cal) {
+				continue
+			}
+		} else if cal.Name != selected {
 			continue
 		}
-		row := calendarEventRow{
-			UID: ev.UID, Calendar: calendarName, Summary: ev.Summary,
-			TimeLabel: eventTimeLabel(ev), Location: ev.Location,
+		for _, ev := range eventsByCalendar[cal.Name] {
+			date := eventDate(ev.Start)
+			if date == "" {
+				continue
+			}
+			row := calendarEventRow{
+				UID: ev.UID, Calendar: cal.Name, Summary: ev.Summary,
+				TimeLabel: eventTimeLabel(ev), Location: ev.Location,
+			}
+			row.AriaLabel = row.TimeLabel + ": " + ev.Summary
+			if page.ShowCalendar && cal.Name != "" {
+				row.AriaLabel += ", " + cal.Name
+			}
+			if ev.Location != "" {
+				row.AriaLabel += ", " + ev.Location
+			}
+			byDay[date] = append(byDay[date], row)
 		}
-		row.AriaLabel = row.TimeLabel + ": " + ev.Summary
-		if ev.Location != "" {
-			row.AriaLabel += ", " + ev.Location
-		}
-		byDay[date] = append(byDay[date], row)
 	}
 	for day := from; !day.After(toDate); day = day.AddDate(0, 0, 1) {
 		key := day.Format(tracker.DateLayout)

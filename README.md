@@ -128,6 +128,14 @@ Zeiten sind lokale Zeiten (`YYYY-MM-DD HH:MM`); ein bloßes Datum ist ein
 ganztägiger Termin. Kurze UID-Präfixe werden aufgelöst; Löschen verweigert
 fremde Kalender.
 
+In der Weboberfläche ist `Kalender` standardmäßig die Ansicht „Alle
+geteilten“: Sie zeigt die Termine aller Kalender, die mindestens zwei Nutzer
+sehen (fremde/geteilte Kalender oder eigene Kalender mit mindestens einer
+angenommenen Freigabe), und nennt bei jedem Termin den Kalender. Kalender mit
+Terminen im gewählten Zeitraum stehen als Reiter vorn, Kalender ohne Termine
+darin unter „Weitere“. Das Formular „Neuer Termin“ steht unter der
+Terminliste und hat eine sichtbare Kalenderauswahl.
+
 ## Export und Import
 
     ./kh export /root/kronach-backup.json

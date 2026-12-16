@@ -18,13 +18,13 @@
 <body>
 <header class="top">
 
-<span class="context">{{if .Calendar}}{{.Calendar}}{{else}}Kalender{{end}}</span>
+<span class="context">{{.Context}}</span>
 <form method="post" action="{{$.BasePath}}logout" class="logout"><button type="submit">Abmelden</button></form>
 </header>
 <nav aria-label="Bereiche" class="projects">
 <a href="{{$.BasePath}}">Aufgaben</a>
 <a href="{{$.BasePath}}recent">Kürzlich</a>
-<a href="{{$.BasePath}}calendar"{{if and .Configured .AllCalendars}} aria-current="page"{{end}}>Kalender</a>
+<a href="{{$.BasePath}}calendar"{{if .Configured}} aria-current="page"{{end}}>Kalender</a>
 </nav>
 <main>
 <h1>Kalender</h1>
@@ -34,17 +34,47 @@
 <p class="empty">Kalender ist nicht konfiguriert.</p>
 {{else}}
 <nav aria-label="Kalender" class="projects">
-{{range .Calendars}}<a href="{{$.BasePath}}calendar?calendar={{urlquery .Name}}"{{if .Current}} aria-current="page"{{end}}>{{.Name}}</a>
+<a href="{{$.BasePath}}calendar{{if .From}}?from={{.From}}{{end}}"{{if .SharedView}} aria-current="page"{{end}}>Alle geteilten</a>
+{{range .Calendars}}<a href="{{$.BasePath}}calendar?calendar={{urlquery .Name}}{{if $.From}}&amp;from={{$.From}}{{end}}"{{if .Current}} aria-current="page"{{end}}>{{.Name}}</a>
 {{end}}</nav>
+{{if .MoreCalendars}}
+<details class="more-calendars">
+<summary>Weitere</summary>
+<nav aria-label="Weitere Kalender" class="projects">
+{{range .MoreCalendars}}<a href="{{$.BasePath}}calendar?calendar={{urlquery .Name}}{{if $.From}}&amp;from={{$.From}}{{end}}"{{if .Current}} aria-current="page"{{end}}>{{.Name}}</a>
+{{end}}</nav>
+</details>
+{{end}}
 <nav aria-label="Woche" class="projects">
-<a href="{{$.BasePath}}calendar?calendar={{urlquery .Calendar}}&amp;from={{.PrevFrom}}">Vorherige Woche</a>
-<a href="{{$.BasePath}}calendar?calendar={{urlquery .Calendar}}">Heute</a>
-<a href="{{$.BasePath}}calendar?calendar={{urlquery .Calendar}}&amp;from={{.NextFrom}}">Nächste Woche</a>
+<a href="{{$.BasePath}}calendar?{{if .Calendar}}calendar={{urlquery .Calendar}}&amp;{{end}}from={{.PrevFrom}}">Vorherige Woche</a>
+<a href="{{$.BasePath}}calendar{{if .Calendar}}?calendar={{urlquery .Calendar}}{{end}}">Heute</a>
+<a href="{{$.BasePath}}calendar?{{if .Calendar}}calendar={{urlquery .Calendar}}&amp;{{end}}from={{.NextFrom}}">Nächste Woche</a>
 </nav>
 
+{{range .Days}}
+<section class="calendar-day">
+<h2>{{.Date}}</h2>
+{{if .Events}}
+<ul class="events">
+{{range .Events}}
+<li><a class="event-row" href="{{$.BasePath}}calendar/event?calendar={{urlquery .Calendar}}&amp;uid={{urlquery .UID}}" aria-label="{{.AriaLabel}}">
+<span class="title">{{.Summary}}</span>
+<span class="meta" aria-hidden="true"><span class="time">{{.TimeLabel}}</span>{{if $.ShowCalendar}}<span class="calendar">{{.Calendar}}</span>{{end}}{{if .Location}}<span class="location">{{.Location}}</span>{{end}}</span>
+</a></li>
+{{end}}
+</ul>
+{{else}}
+<p class="empty">keine Termine</p>
+{{end}}
+</section>
+{{end}}
+
 <form method="post" action="{{$.BasePath}}calendar/events" class="edit-form">
-<input type="hidden" name="calendar" value="{{.Calendar}}">
 <h2>Neuer Termin</h2>
+<p><label for="c-calendar">Kalender</label>
+<select id="c-calendar" name="calendar" required>
+{{range .FormCalendars}}<option value="{{.Name}}"{{if .Current}} selected{{end}}>{{.Name}}</option>
+{{end}}</select></p>
 <p><label for="c-summary">Titel</label>
 <input id="c-summary" name="summary" type="text" required></p>
 <p><label for="c-date">Datum</label>
@@ -61,27 +91,9 @@
 <textarea id="c-description" name="description" rows="3"></textarea></p>
 <p class="form-buttons">
 <button type="submit">Termin speichern</button>
-<a class="button" href="{{$.BasePath}}calendar?calendar={{urlquery .Calendar}}">Abbrechen</a>
+<a class="button" href="{{$.BasePath}}calendar{{if .Calendar}}?calendar={{urlquery .Calendar}}{{end}}">Abbrechen</a>
 </p>
 </form>
-
-{{range .Days}}
-<section class="calendar-day">
-<h2>{{.Date}}</h2>
-{{if .Events}}
-<ul class="events">
-{{range .Events}}
-<li><a class="event-row" href="{{$.BasePath}}calendar/event?calendar={{urlquery .Calendar}}&amp;uid={{urlquery .UID}}" aria-label="{{.AriaLabel}}">
-<span class="title">{{.Summary}}</span>
-<span class="meta" aria-hidden="true"><span class="time">{{.TimeLabel}}</span>{{if .Location}}<span class="location">{{.Location}}</span>{{end}}</span>
-</a></li>
-{{end}}
-</ul>
-{{else}}
-<p class="empty">keine Termine</p>
-{{end}}
-</section>
-{{end}}
 {{end}}
 </main>
 </body>
