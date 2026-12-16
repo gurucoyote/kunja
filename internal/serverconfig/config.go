@@ -35,11 +35,46 @@ func (c CalDAVConfig) Configured() bool {
 
 type Config struct {
 	Title         string       `yaml:"title"`
+	BasePath      string       `yaml:"base_path"`
 	Listen        string       `yaml:"listen"`
 	Database      string       `yaml:"database"`
 	SecureCookies bool         `yaml:"secure_cookies"`
 	SMTP          SMTPConfig   `yaml:"smtp"`
 	CalDAV        CalDAVConfig `yaml:"caldav"`
+}
+
+// NormalizeBasePath returns the canonical URL prefix without a trailing
+// slash, or "" for the root. It rejects values that are not plain absolute
+// ASCII path segments, so the prefix can be embedded safely in routes,
+// templates, cookies and the service worker.
+func NormalizeBasePath(raw string) (string, error) {
+	v := strings.TrimSpace(raw)
+	if v == "" {
+		return "", nil
+	}
+	if v == "/" {
+		return "", nil
+	}
+	if !strings.HasPrefix(v, "/") {
+		return "", errors.New("base_path must start with /")
+	}
+	if strings.Contains(v, "//") {
+		return "", errors.New("base_path must not contain empty segments")
+	}
+	v = strings.TrimRight(v, "/")
+	for segment := range strings.SplitSeq(v[1:], "/") {
+		if segment == "." || segment == ".." {
+			return "", errors.New("base_path must not contain . or .. segments")
+		}
+		for _, r := range segment {
+			allowed := (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') ||
+				(r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' || r == '~'
+			if !allowed {
+				return "", errors.New("base_path contains an invalid character")
+			}
+		}
+	}
+	return v, nil
 }
 
 // DefaultPath returns the shared per-user configuration file used by the CLI
@@ -108,6 +143,9 @@ func Resolve(file Config, getenv func(string) string) Config {
 
 	if v := strings.TrimSpace(file.Title); v != "" {
 		cfg.Title = v
+	}
+	if v := strings.TrimSpace(file.BasePath); v != "" {
+		cfg.BasePath = v
 	}
 	if v := strings.TrimSpace(file.Listen); v != "" {
 		cfg.Listen = v

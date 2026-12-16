@@ -26,6 +26,7 @@ func main() {
 	addr := flag.String("addr", ":8080", "listen address")
 	dbPath := flag.String("db", "kronach.db", "path to the SQLite database")
 	title := flag.String("title", serverconfig.DefaultTitle, "web app title for this instance")
+	basePath := flag.String("base-path", "", "URL path prefix for this instance (for example /tasks/gc_und_bird)")
 	secure := flag.Bool("secure-cookies", false, "mark the session cookie as Secure (behind TLS)")
 	smtpHost := flag.String("smtp-host", "", "SMTP server for email notifications (empty disables them)")
 	smtpPort := flag.Int("smtp-port", 587, "SMTP server port")
@@ -54,6 +55,14 @@ func main() {
 	if changed["title"] {
 		cfg.Title = *title
 	}
+	if changed["base-path"] {
+		cfg.BasePath = *basePath
+	}
+	normalizedBasePath, err := serverconfig.NormalizeBasePath(cfg.BasePath)
+	if err != nil {
+		log.Fatalf("invalid base path %q: %v", cfg.BasePath, err)
+	}
+	cfg.BasePath = normalizedBasePath
 	if changed["secure-cookies"] {
 		cfg.SecureCookies = *secure
 	}
@@ -82,6 +91,7 @@ func main() {
 	server := httpapi.New(store)
 	server.SecureCookies = cfg.SecureCookies
 	server.Title = cfg.Title
+	server.BasePath = cfg.BasePath
 	if cfg.CalDAV.Configured() {
 		server.Calendar = caldav.NewLazyClient(caldav.Config{
 			BaseURL:  cfg.CalDAV.BaseURL,
@@ -101,7 +111,7 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("khd listening on %s, database %s, title %q", cfg.Listen, cfg.Database, cfg.Title)
+		log.Printf("khd listening on %s, database %s, title %q, base path %q", cfg.Listen, cfg.Database, cfg.Title, cfg.BasePath)
 		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("listen: %v", err)
 		}
@@ -145,8 +155,9 @@ func main() {
 		if strings.HasPrefix(host, ":") {
 			host = "localhost" + host
 		}
+		rootURL := "http://" + host + cfg.BasePath
 		fmt.Println("No users yet. Create the first admin with:")
-		fmt.Printf("  curl -s -X POST http://%s/api/setup -d '{\"name\":\"Martin\",\"email\":\"...\",\"password\":\"...\"}'\n", host)
+		fmt.Printf("  curl -s -X POST %s/api/setup -d '{\"name\":\"Martin\",\"email\":\"...\",\"password\":\"...\"}'\n", rootURL)
 	}
 
 	stop := make(chan os.Signal, 1)

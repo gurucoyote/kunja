@@ -25,6 +25,7 @@ Datei gelten Defaults. Ein Beispiel:
     listen: "127.0.0.1:8080"
     database: "/root/kronach-local/kronach.db"
     title: "GC & Bird Aufgaben"
+    base_path: "/tasks/gc_und_bird"
     secure_cookies: false
     smtp:
       host: smtp.example.org
@@ -38,10 +39,18 @@ Datei gelten Defaults. Ein Beispiel:
       password: "..."
 
 `title` setzt den Instanznamen für Browser-Titel, Homescreen-Icon und Manifest
-(Standard "Aufgaben"). Flags wie `--addr`, `--db`, `--title` und `--smtp-*`
-überschreiben die Datei; die alten Umgebungsvariablen `SMTP_*` und `CALDAV_*`
-dienen nur als Fallback, wenn die Datei sie nicht setzt. Ein explizit
-angegebenes, fehlendes `--config` bricht den Start ab.
+(Standard "Aufgaben"). `base_path` ist optional: Mit einem Wert wie
+`/tasks/gc_und_bird` läuft die ganze Instanz unter diesem Präfix; alle Links,
+Formulare, Weiterleitungen, Cookies, Manifest und Service Worker tragen es, und
+Anfragen außerhalb des Präfixes beantwortet der Server mit 404. Der Wert muss
+mit `/` beginnen, ohne abschließenden Schrägstrich (er wird entfernt), und darf
+je Segment nur ASCII-Buchstaben, Ziffern und `- _ . ~` enthalten; ungültige
+Werte brechen den Start ab. Für nginx den Pfad unverändert an `khd` weiterreichen
+(`location /tasks/gc_und_bird { proxy_pass http://127.0.0.1:8081; ... }`),
+siehe `CONFIGURATION.md`. Flags wie `--addr`, `--db`, `--title`, `--base-path`
+und `--smtp-*` überschreiben die Datei; die alten Umgebungsvariablen `SMTP_*`
+und `CALDAV_*` dienen nur als Fallback, wenn die Datei sie nicht setzt. Ein
+explizit angegebenes, fehlendes `--config` bricht den Start ab.
 
 Beim ersten Start ist die Datenbank leer. Der Server druckt den Aufruf für
 den ersten Admin (POST /api/setup). Danach:

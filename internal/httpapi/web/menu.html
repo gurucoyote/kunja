@@ -4,21 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2f4b3c">
+<meta name="base-path" content="{{$.BasePath}}">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="{{.AppTitle}}">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/app-icon-192.png" sizes="192x192" type="image/png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="{{$.BasePath}}manifest.webmanifest">
+<link rel="icon" href="{{$.BasePath}}app-icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="{{$.BasePath}}apple-touch-icon.png">
 <title>{{.Task.Title}} - {{.AppTitle}}</title>
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="{{$.BasePath}}static/app.css">
 </head>
 <body>
 <header class="top">
 
 <span class="context">Aktionen</span>
-<form method="post" action="/logout" class="logout"><button type="submit">Abmelden</button></form>
+<form method="post" action="{{$.BasePath}}logout" class="logout"><button type="submit">Abmelden</button></form>
 </header>
 <main>
 <p><a href="{{.BackHref}}">Zurück zur Übersicht</a></p>
@@ -26,10 +27,10 @@
 {{if .Message}}<p class="status" role="status" aria-live="polite">{{.Message}}</p>{{end}}
 {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
 <ul class="menu-page">
-<li><form method="post" action="/tasks/{{.Task.ID}}/finish"><button type="submit">Fertig</button></form></li>
-<li><a href="/tasks/{{.Task.ID}}/edit">Bearbeiten</a></li>
-<li><a href="/tasks/{{.Task.ID}}">Details</a></li>
-<li><form method="post" action="/tasks/{{.Task.ID}}/delete"><button type="submit">Löschen</button></form></li>
+<li><form method="post" action="{{$.BasePath}}tasks/{{.Task.ID}}/finish"><button type="submit">Fertig</button></form></li>
+<li><a href="{{$.BasePath}}tasks/{{.Task.ID}}/edit">Bearbeiten</a></li>
+<li><a href="{{$.BasePath}}tasks/{{.Task.ID}}">Details</a></li>
+<li><form method="post" action="{{$.BasePath}}tasks/{{.Task.ID}}/delete"><button type="submit">Löschen</button></form></li>
 </ul>
 </main>
 </body>

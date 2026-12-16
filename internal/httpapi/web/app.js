@@ -63,12 +63,15 @@
   });
 
   if ("serviceWorker" in navigator) {
+    var baseMeta = document.querySelector('meta[name="base-path"]');
+    var basePath = baseMeta ? (baseMeta.getAttribute("content") || "/") : "/";
+    if (basePath.slice(-1) !== "/") basePath += "/";
     var hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener("controllerchange", function () {
       if (hadController) window.location.reload();
     });
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("/sw.js", { scope: "/" }).then(function (reg) {
+      navigator.serviceWorker.register(basePath + "sw.js", { scope: basePath }).then(function (reg) {
         if (reg.update) reg.update().catch(function () {});
       }).catch(function () {});
     });

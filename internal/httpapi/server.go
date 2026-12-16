@@ -28,6 +28,9 @@ type Server struct {
 	// Title is the instance name shown in the browser title and on the
 	// home screen (manifest and Apple meta tags). Empty means "Aufgaben".
 	Title string
+	// BasePath mounts the instance under a URL prefix such as
+	// "/tasks/gc_und_bird". Empty or "/" keeps the root.
+	BasePath string
 	// Now lets tests control the date used for views and sorting.
 	Now func() time.Time
 	// Calendar is nil when CalDAV is not configured; the calendar
@@ -50,6 +53,44 @@ func (s *Server) appTitle() string {
 		return title
 	}
 	return "Aufgaben"
+}
+
+func (s *Server) basePrefix() string {
+	p := strings.TrimRight(strings.TrimSpace(s.BasePath), "/")
+	if p == "" || p == "/" {
+		return ""
+	}
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return p
+}
+
+// webBase is the trailing-slash prefix used by templates and the manifest.
+func (s *Server) webBase() string {
+	if p := s.basePrefix(); p != "" {
+		return p + "/"
+	}
+	return "/"
+}
+
+// path prefixes a server-generated root-relative path.
+func (s *Server) path(p string) string {
+	base := s.basePrefix()
+	if base == "" {
+		return p
+	}
+	if p == "/" {
+		return base + "/"
+	}
+	return base + p
+}
+
+func (s *Server) cookiePath() string {
+	if p := s.basePrefix(); p != "" {
+		return p
+	}
+	return "/"
 }
 
 // Handler returns the fully routed handler.
@@ -127,7 +168,25 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /tasks/{id}/comments", s.webComment)
 	mux.HandleFunc("POST /tasks/{id}/{action}", s.webAction)
 
-	return withLogging(mux)
+	var handler http.Handler = mux
+	if base := s.basePrefix(); base != "" {
+		stripped := http.StripPrefix(base, mux)
+		handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case r.URL.Path == base:
+				target := base + "/"
+				if r.URL.RawQuery != "" {
+					target += "?" + r.URL.RawQuery
+				}
+				http.Redirect(w, r, target, http.StatusPermanentRedirect)
+			case strings.HasPrefix(r.URL.Path, base+"/"):
+				stripped.ServeHTTP(w, r)
+			default:
+				http.NotFound(w, r)
+			}
+		})
+	}
+	return withLogging(handler)
 }
 
 type authedFunc func(http.ResponseWriter, *http.Request, tracker.User)
@@ -172,7 +231,7 @@ func (s *Server) issueSession(ctx context.Context, w http.ResponseWriter, user t
 	http.SetCookie(w, &http.Cookie{
 		Name:     SessionCookieName,
 		Value:    token,
-		Path:     "/",
+		Path:     s.cookiePath(),
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 		Secure:   s.SecureCookies,
@@ -258,7 +317,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request, user track
 		_ = s.Store.DeleteSession(r.Context(), cookie.Value)
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name: SessionCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true,
+		Name: SessionCookieName, Value: "", Path: s.cookiePath(), MaxAge: -1, HttpOnly: true,
 	})
 	writeJSON(w, http.StatusOK, map[string]string{"status": "logged out"})
 }

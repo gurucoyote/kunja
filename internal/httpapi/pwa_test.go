@@ -165,8 +165,10 @@ func TestWebPagesExposeHomeScreenMetadata(t *testing.T) {
 		}
 	}
 	_, js := c.get("/static/app.js")
-	if !strings.Contains(js, `navigator.serviceWorker.register("/sw.js"`) {
-		t.Fatalf("app.js does not register the service worker")
+	if !strings.Contains(js, `meta[name="base-path"]`) ||
+		!strings.Contains(js, `navigator.serviceWorker.register(basePath + "sw.js"`) ||
+		!strings.Contains(js, `scope: basePath`) {
+		t.Fatalf("app.js does not register the service worker under the configured base path")
 	}
 }
 

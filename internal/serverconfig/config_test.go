@@ -120,3 +120,64 @@ func TestDefaultPathUsesConfigDir(t *testing.T) {
 		t.Fatalf("DefaultPath = %q", path)
 	}
 }
+
+func TestLoadFileBasePath(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	body := "base_path: \"/tasks/gc_und_bird/\"\n"
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file, found, err := LoadFile(path)
+	if err != nil || !found {
+		t.Fatalf("LoadFile found=%v err=%v", found, err)
+	}
+	if file.BasePath != "/tasks/gc_und_bird/" {
+		t.Fatalf("file BasePath = %q", file.BasePath)
+	}
+	cfg := Resolve(file, func(string) string { return "" })
+	if cfg.BasePath != "/tasks/gc_und_bird/" {
+		t.Fatalf("resolved BasePath = %q", cfg.BasePath)
+	}
+	got, err := NormalizeBasePath(cfg.BasePath)
+	if err != nil || got != "/tasks/gc_und_bird" {
+		t.Fatalf("NormalizeBasePath = %q, %v", got, err)
+	}
+}
+
+func TestNormalizeBasePath(t *testing.T) {
+	valid := map[string]string{
+		"":                      "",
+		"/":                     "",
+		"  /  ":                 "",
+		"/tasks/gc_und_bird":    "/tasks/gc_und_bird",
+		"/tasks/gc_und_bird/":   "/tasks/gc_und_bird",
+		" /tasks/gc_und_bird/ ": "/tasks/gc_und_bird",
+		"/a/b-c_d.e~f":          "/a/b-c_d.e~f",
+	}
+	for raw, want := range valid {
+		got, err := NormalizeBasePath(raw)
+		if err != nil || got != want {
+			t.Errorf("NormalizeBasePath(%q) = %q, %v; want %q", raw, got, err, want)
+		}
+	}
+	invalid := []string{
+		"tasks/x",
+		"//tasks/x",
+		"/tasks//x",
+		"/tasks/x//",
+		"/tasks/../x",
+		"/tasks/./x",
+		"/tasks/x?y=1",
+		"/tasks/x#frag",
+		"/tasks/x y",
+		"/tasks/%2e",
+		"/tasks/ü",
+		"/tasks\\x",
+		"/tasks/\x00x",
+	}
+	for _, raw := range invalid {
+		if got, err := NormalizeBasePath(raw); err == nil {
+			t.Errorf("NormalizeBasePath(%q) = %q, want error", raw, got)
+		}
+	}
+}

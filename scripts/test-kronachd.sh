@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 BIN=${1:-./khd}
 PORT=${KRONACH_TEST_PORT:-18089}
 PORT2=${KRONACH_TEST_PORT2:-$((PORT + 1))}
+PORT3=${KRONACH_TEST_PORT3:-$((PORT + 2))}
 DB=$(mktemp -d)/kronach.db
 CONF=$(mktemp)
 LOG=$(mktemp)
@@ -22,10 +23,29 @@ listen: "127.0.0.1:$PORT2"
 database: "$DB2"
 title: "Zielinstanz"
 EOF
+DB3=$(mktemp -d)/kronach.db
+CONF3=$(mktemp)
+LOG3=$(mktemp)
+cat >"$CONF3" <<EOF
+listen: "127.0.0.1:$PORT3"
+database: "$DB3"
+title: "Pfadinstanz"
+base_path: "/tasks/gc_und_bird/"
+EOF
 
 MISSING_CONF=$(mktemp -d)/missing.yaml
 if "$BIN" --config "$MISSING_CONF" >/dev/null 2>&1; then
 	echo "explicit missing config should fail"
+	exit 1
+fi
+BAD_CONF=$(mktemp)
+cat >"$BAD_CONF" <<EOF
+listen: "127.0.0.1:$((PORT + 3))"
+database: "$(mktemp -d)/kronach.db"
+base_path: "tasks/ohne-slash"
+EOF
+if "$BIN" --config "$BAD_CONF" >/dev/null 2>&1; then
+	echo "invalid base_path should fail"
 	exit 1
 fi
 
@@ -34,11 +54,16 @@ SMTP_HOST= SMTP_USERNAME= SMTP_PASSWORD= SMTP_FROM= SMTP_PORT= \
 	"$BIN" --config "$CONF" >"$LOG" 2>&1 &
 PID=$!
 PID2=
+PID3=
 cleanup() {
 	kill "$PID" 2>/dev/null || true
 	if [ -n "$PID2" ]; then
 		kill "$PID2" 2>/dev/null || true
 		wait "$PID2" 2>/dev/null || true
+	fi
+	if [ -n "$PID3" ]; then
+		kill "$PID3" 2>/dev/null || true
+		wait "$PID3" 2>/dev/null || true
 	fi
 	wait "$PID" 2>/dev/null || true
 }
@@ -97,7 +122,8 @@ curl -fsS "$BASE/login" | grep -q 'rel="manifest" href="/manifest.webmanifest"' 
 curl -fsS "$BASE/login" | grep -q 'name="apple-mobile-web-app-title" content="GC &amp; Bird Aufgaben"' || { echo "login page missing configured apple title"; exit 1; }
 curl -fsS "$BASE/login" | grep -q '<title>Anmeldung - GC &amp; Bird Aufgaben</title>' || { echo "login page missing configured title"; exit 1; }
 curl -fsS "$BASE/login" | grep -q 'name="apple-mobile-web-app-capable" content="yes"' || { echo "login page missing apple standalone meta"; exit 1; }
-curl -fsS "$BASE/static/app.js" | grep -q 'navigator.serviceWorker.register("/sw.js"' || { echo "app.js missing service worker registration"; exit 1; }
+curl -fsS "$BASE/static/app.js" | grep -q 'meta\[name="base-path"\]' || { echo "app.js missing base-path meta lookup"; exit 1; }
+curl -fsS "$BASE/static/app.js" | grep -q 'navigator.serviceWorker.register(basePath + "sw.js"' || { echo "app.js missing service worker registration"; exit 1; }
 [ "$(code -b "$JAR" "$BASE/")" = 200 ] || { echo "dashboard failed"; exit 1; }
 curl -fsS -b "$JAR" "$BASE/" | grep -q "Haushalt" || { echo "dashboard missing project tab"; exit 1; }
 curl -fsSL -b "$JAR" -c "$JAR" "$BASE/tasks" -d "title=Webaufgabe&priority=2&project_id=1" | grep -q "Angelegt: Webaufgabe" || { echo "quick add failed"; exit 1; }
@@ -191,5 +217,51 @@ if [ -n "$OLD_XDG" ]; then XDG_CONFIG_HOME=$OLD_XDG; else unset XDG_CONFIG_HOME;
 curl -sS -b "$JAR" "$API/calendar/calendars" | grep -q "not configured" || { echo "missing not configured message"; exit 1; }
 [ "$(code -b "$JAR" "$BASE/calendar")" = 200 ] || { echo "calendar page failed"; exit 1; }
 curl -fsS -b "$JAR" "$BASE/calendar" | grep -q "nicht konfiguriert" || { echo "calendar page missing unconfigured text"; exit 1; }
+
+# Instance mounted below a URL prefix; it must not expose root paths.
+SMTP_HOST= SMTP_USERNAME= SMTP_PASSWORD= SMTP_FROM= SMTP_PORT= \
+	CALDAV_BASE_URL= CALDAV_USERNAME= CALDAV_PASSWORD= \
+	"$BIN" --config "$CONF3" >"$LOG3" 2>&1 &
+PID3=$!
+BASE3_ROOT="http://127.0.0.1:$PORT3"
+BASE3="$BASE3_ROOT/tasks/gc_und_bird"
+i=0
+until curl -fsS "$BASE3/healthz" >/dev/null 2>&1; do
+	i=$((i + 1))
+	if [ "$i" -gt 50 ]; then
+		echo "prefixed khd did not become healthy; log:"
+		cat "$LOG3"
+		exit 1
+	fi
+	sleep 0.1
+done
+[ "$(code "$BASE3_ROOT/")" = 404 ] || { echo "prefixed root should be 404"; exit 1; }
+[ "$(code "$BASE3_ROOT/healthz")" = 404 ] || { echo "prefixed healthz outside prefix should be 404"; exit 1; }
+[ "$(code "$BASE3_ROOT/login")" = 404 ] || { echo "prefixed login outside prefix should be 404"; exit 1; }
+[ "$(code "$BASE3/static/app.css")" = 200 ] || { echo "prefixed static css failed"; exit 1; }
+LOGIN3=$(curl -fsS "$BASE3/login")
+echo "$LOGIN3" | grep -q 'href="/tasks/gc_und_bird/manifest.webmanifest"' || { echo "prefixed login missing manifest link"; exit 1; }
+echo "$LOGIN3" | grep -q 'action="/tasks/gc_und_bird/login"' || { echo "prefixed login missing form action"; exit 1; }
+echo "$LOGIN3" | grep -q 'name="base-path" content="/tasks/gc_und_bird/"' || { echo "prefixed login missing base-path meta"; exit 1; }
+if echo "$LOGIN3" | grep -q 'href="/manifest.webmanifest"'; then echo "prefixed login has unprefixed manifest"; exit 1; fi
+MANIFEST3=$(curl -fsS "$BASE3/manifest.webmanifest")
+echo "$MANIFEST3" | grep -q '"start_url":"/tasks/gc_und_bird/"' || { echo "prefixed manifest start_url wrong"; exit 1; }
+echo "$MANIFEST3" | grep -q '"scope":"/tasks/gc_und_bird/"' || { echo "prefixed manifest scope wrong"; exit 1; }
+echo "$MANIFEST3" | grep -q '"src":"/tasks/gc_und_bird/app-icon-192.png"' || { echo "prefixed manifest icon wrong"; exit 1; }
+curl -fsS -D - -o /dev/null "$BASE3/sw.js" | grep -qi '^Service-Worker-Allowed: /tasks/gc_und_bird/' || { echo "prefixed service worker allowed header wrong"; exit 1; }
+SW3=$(curl -fsS "$BASE3/sw.js")
+echo "$SW3" | grep -q 'const BASE_PATH = "/tasks/gc_und_bird/";' || { echo "prefixed service worker base path missing"; exit 1; }
+if echo "$SW3" | grep -q '__BASE_PATH__'; then echo "prefixed service worker placeholder not replaced"; exit 1; fi
+curl -fsS "$BASE3/static/app.js" | grep -q 'register(basePath + "sw.js"' || { echo "prefixed app.js registration missing"; exit 1; }
+SETUP3_HEADERS=$(mktemp)
+[ "$(code -D "$SETUP3_HEADERS" -X POST "$BASE3/api/setup" -d '{"name":"Basis","email":"basis@example.org","password":"basis-passwort-1"}')" = 201 ] || { echo "prefixed setup failed"; exit 1; }
+grep -qi '^Set-Cookie: kronach_session=.*; Path=/tasks/gc_und_bird' "$SETUP3_HEADERS" || { echo "prefixed session cookie path wrong"; exit 1; }
+XDG3=$(mktemp -d)
+XDG_CONFIG_HOME="$XDG3" "$CLI" --script login basis@example.org basis-passwort-1 --baseurl "$BASE3" >/dev/null || { echo "prefixed cli login failed"; exit 1; }
+XDG_CONFIG_HOME="$XDG3" "$CLI" --script project-new "Basisprojekt" >/dev/null || { echo "prefixed cli project-new failed"; exit 1; }
+XDG_CONFIG_HOME="$XDG3" "$CLI" --script projects | grep -q "Basisprojekt" || { echo "prefixed cli projects missing"; exit 1; }
+JAR3=$(mktemp)
+[ "$(code -X POST "$BASE3/login" -c "$JAR3" -d 'email=basis@example.org&password=basis-passwort-1')" = 303 ] || { echo "prefixed web login failed"; exit 1; }
+curl -fsS -b "$JAR3" "$BASE3/" | grep -q "Basisprojekt" || { echo "prefixed dashboard missing project"; exit 1; }
 
 echo "khd live battery ok"

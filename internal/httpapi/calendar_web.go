@@ -33,6 +33,7 @@ type calendarDay struct {
 
 type calendarPage struct {
 	AppTitle     string
+	BasePath     string
 	Configured   bool
 	AllCalendars bool
 	Message      string
@@ -48,6 +49,7 @@ type calendarPage struct {
 
 type eventEditPage struct {
 	AppTitle    string
+	BasePath    string
 	Configured  bool
 	Message     string
 	Error       string
@@ -68,6 +70,7 @@ func (s *Server) webCalendar(w http.ResponseWriter, r *http.Request) {
 	}
 	page := calendarPage{
 		AppTitle: s.appTitle(),
+		BasePath: s.webBase(),
 		Message:  r.URL.Query().Get("msg"),
 		From:     r.URL.Query().Get("from"),
 	}
@@ -173,7 +176,7 @@ func (s *Server) webCalendarCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	backend, err := s.calendar()
 	if err != nil {
-		redirectCalendar(w, r, "", "Fehler: "+err.Error())
+		s.redirectCalendar(w, r, "", "Fehler: "+err.Error())
 		return
 	}
 	_ = r.ParseForm()
@@ -181,17 +184,17 @@ func (s *Server) webCalendarCreate(w http.ResponseWriter, r *http.Request) {
 	summary := strings.TrimSpace(r.FormValue("summary"))
 	start, end, allDay, err := formEventTimes(r)
 	if err != nil || summary == "" {
-		redirectCalendar(w, r, calendarName, "Fehler: Titel und gueltige Zeitangaben noetig.")
+		s.redirectCalendar(w, r, calendarName, "Fehler: Titel und gueltige Zeitangaben noetig.")
 		return
 	}
 	if _, err := backend.CreateEvent(r.Context(), calendarName, caldav.CreateParams{
 		Summary: summary, Description: r.FormValue("description"),
 		Location: r.FormValue("location"), Start: start, End: end, AllDay: allDay,
 	}); err != nil {
-		redirectCalendar(w, r, calendarName, "Fehler: "+err.Error())
+		s.redirectCalendar(w, r, calendarName, "Fehler: "+err.Error())
 		return
 	}
-	redirectCalendar(w, r, calendarName, "Termin gespeichert")
+	s.redirectCalendar(w, r, calendarName, "Termin gespeichert")
 }
 
 func (s *Server) webCalendarEvent(w http.ResponseWriter, r *http.Request) {
@@ -200,6 +203,7 @@ func (s *Server) webCalendarEvent(w http.ResponseWriter, r *http.Request) {
 	}
 	page := eventEditPage{
 		AppTitle: s.appTitle(),
+		BasePath: s.webBase(),
 		Message:  r.URL.Query().Get("msg"),
 		Calendar: r.URL.Query().Get("calendar"),
 		UID:      r.URL.Query().Get("uid"),
@@ -255,7 +259,7 @@ func (s *Server) webCalendarUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	backend, err := s.calendar()
 	if err != nil {
-		redirectCalendar(w, r, "", "Fehler: "+err.Error())
+		s.redirectCalendar(w, r, "", "Fehler: "+err.Error())
 		return
 	}
 	_ = r.ParseForm()
@@ -264,7 +268,7 @@ func (s *Server) webCalendarUpdate(w http.ResponseWriter, r *http.Request) {
 	summary := strings.TrimSpace(r.FormValue("summary"))
 	start, end, allDay, err := formEventTimes(r)
 	if err != nil || summary == "" || uid == "" {
-		redirectCalendar(w, r, calendarName, "Fehler: Titel und gueltige Zeitangaben noetig.")
+		s.redirectCalendar(w, r, calendarName, "Fehler: Titel und gueltige Zeitangaben noetig.")
 		return
 	}
 	description := r.FormValue("description")
@@ -273,10 +277,10 @@ func (s *Server) webCalendarUpdate(w http.ResponseWriter, r *http.Request) {
 		Summary: &summary, Description: &description, Location: &location,
 		Start: &start, End: &end, AllDay: &allDay,
 	}); err != nil {
-		redirectCalendar(w, r, calendarName, "Fehler: "+err.Error())
+		s.redirectCalendar(w, r, calendarName, "Fehler: "+err.Error())
 		return
 	}
-	redirectCalendar(w, r, calendarName, "Termin gespeichert")
+	s.redirectCalendar(w, r, calendarName, "Termin gespeichert")
 }
 
 func (s *Server) webCalendarDelete(w http.ResponseWriter, r *http.Request) {
@@ -285,21 +289,21 @@ func (s *Server) webCalendarDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	backend, err := s.calendar()
 	if err != nil {
-		redirectCalendar(w, r, "", "Fehler: "+err.Error())
+		s.redirectCalendar(w, r, "", "Fehler: "+err.Error())
 		return
 	}
 	_ = r.ParseForm()
 	calendarName := r.FormValue("calendar")
 	uid := r.FormValue("uid")
 	if uid == "" {
-		redirectCalendar(w, r, calendarName, "Fehler: Termin fehlt.")
+		s.redirectCalendar(w, r, calendarName, "Fehler: Termin fehlt.")
 		return
 	}
 	if err := backend.DeleteEvent(r.Context(), calendarName, uid); err != nil {
-		redirectCalendar(w, r, calendarName, "Fehler: "+err.Error())
+		s.redirectCalendar(w, r, calendarName, "Fehler: "+err.Error())
 		return
 	}
-	redirectCalendar(w, r, calendarName, "Termin gelöscht")
+	s.redirectCalendar(w, r, calendarName, "Termin gelöscht")
 }
 
 func formEventTimes(r *http.Request) (time.Time, time.Time, bool, error) {
@@ -325,11 +329,11 @@ func formEventTimes(r *http.Request) (time.Time, time.Time, bool, error) {
 	return start, end, false, nil
 }
 
-func redirectCalendar(w http.ResponseWriter, r *http.Request, calendarName, msg string) {
+func (s *Server) redirectCalendar(w http.ResponseWriter, r *http.Request, calendarName, msg string) {
 	values := url.Values{}
 	if calendarName != "" {
 		values.Set("calendar", calendarName)
 	}
 	values.Set("msg", msg)
-	http.Redirect(w, r, "/calendar?"+values.Encode(), http.StatusSeeOther)
+	http.Redirect(w, r, s.path("/calendar?"+values.Encode()), http.StatusSeeOther)
 }

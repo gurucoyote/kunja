@@ -392,6 +392,23 @@ independent of SQLite quirks, validated as data before the transaction, and
 still readable with a text editor. WAL/SQLite file copies stay a server-side
 backup concern, not a client feature.
 
+## Base path
+
+One `khd` process serves exactly one configured `base_path` (for example
+`/tasks/gc_und_bird`), so several independent instances can sit behind one
+reverse proxy without any tenancy columns or membership rules in the data
+model. Empty or `/` keeps the root. `--base-path` overrides `base_path` from
+YAML; invalid values make the server exit at startup.
+
+- The router is mounted below the prefix. A request for the prefix without a
+  trailing slash redirects to `<base>/`; anything outside the prefix is 404,
+  including `/healthz`, `/api/*` and static assets.
+- Every server-generated link, form action, redirect, `Next` target, cookie
+  `Path`, manifest `id`/`start_url`/`scope`, icon URL, service worker
+  `Service-Worker-Allowed` header and cached asset path carries the prefix.
+- Existing instance data is unchanged; the base path is only a URL concern, not
+  an export/import or storage field.
+
 ## Calendar
 
 Status: decided 2026-12-14, implemented (ticket kronach-3q6).

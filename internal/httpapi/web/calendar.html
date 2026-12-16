@@ -4,26 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2f4b3c">
+<meta name="base-path" content="{{$.BasePath}}">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="{{.AppTitle}}">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/app-icon-192.png" sizes="192x192" type="image/png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="{{$.BasePath}}manifest.webmanifest">
+<link rel="icon" href="{{$.BasePath}}app-icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="{{$.BasePath}}apple-touch-icon.png">
 <title>Kalender - {{.AppTitle}}</title>
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="{{$.BasePath}}static/app.css">
 </head>
 <body>
 <header class="top">
 
 <span class="context">{{if .Calendar}}{{.Calendar}}{{else}}Kalender{{end}}</span>
-<form method="post" action="/logout" class="logout"><button type="submit">Abmelden</button></form>
+<form method="post" action="{{$.BasePath}}logout" class="logout"><button type="submit">Abmelden</button></form>
 </header>
 <nav aria-label="Bereiche" class="projects">
-<a href="/">Aufgaben</a>
-<a href="/recent">Kürzlich</a>
-<a href="/calendar"{{if and .Configured .AllCalendars}} aria-current="page"{{end}}>Kalender</a>
+<a href="{{$.BasePath}}">Aufgaben</a>
+<a href="{{$.BasePath}}recent">Kürzlich</a>
+<a href="{{$.BasePath}}calendar"{{if and .Configured .AllCalendars}} aria-current="page"{{end}}>Kalender</a>
 </nav>
 <main>
 <h1>Kalender</h1>
@@ -33,15 +34,15 @@
 <p class="empty">Kalender ist nicht konfiguriert.</p>
 {{else}}
 <nav aria-label="Kalender" class="projects">
-{{range .Calendars}}<a href="/calendar?calendar={{urlquery .Name}}"{{if .Current}} aria-current="page"{{end}}>{{.Name}}</a>
+{{range .Calendars}}<a href="{{$.BasePath}}calendar?calendar={{urlquery .Name}}"{{if .Current}} aria-current="page"{{end}}>{{.Name}}</a>
 {{end}}</nav>
 <nav aria-label="Woche" class="projects">
-<a href="/calendar?calendar={{urlquery .Calendar}}&amp;from={{.PrevFrom}}">Vorherige Woche</a>
-<a href="/calendar?calendar={{urlquery .Calendar}}">Heute</a>
-<a href="/calendar?calendar={{urlquery .Calendar}}&amp;from={{.NextFrom}}">Nächste Woche</a>
+<a href="{{$.BasePath}}calendar?calendar={{urlquery .Calendar}}&amp;from={{.PrevFrom}}">Vorherige Woche</a>
+<a href="{{$.BasePath}}calendar?calendar={{urlquery .Calendar}}">Heute</a>
+<a href="{{$.BasePath}}calendar?calendar={{urlquery .Calendar}}&amp;from={{.NextFrom}}">Nächste Woche</a>
 </nav>
 
-<form method="post" action="/calendar/events" class="edit-form">
+<form method="post" action="{{$.BasePath}}calendar/events" class="edit-form">
 <input type="hidden" name="calendar" value="{{.Calendar}}">
 <h2>Neuer Termin</h2>
 <p><label for="c-summary">Titel</label>
@@ -60,7 +61,7 @@
 <textarea id="c-description" name="description" rows="3"></textarea></p>
 <p class="form-buttons">
 <button type="submit">Termin speichern</button>
-<a class="button" href="/calendar?calendar={{urlquery .Calendar}}">Abbrechen</a>
+<a class="button" href="{{$.BasePath}}calendar?calendar={{urlquery .Calendar}}">Abbrechen</a>
 </p>
 </form>
 
@@ -70,7 +71,7 @@
 {{if .Events}}
 <ul class="events">
 {{range .Events}}
-<li><a class="event-row" href="/calendar/event?calendar={{urlquery .Calendar}}&amp;uid={{urlquery .UID}}" aria-label="{{.AriaLabel}}">
+<li><a class="event-row" href="{{$.BasePath}}calendar/event?calendar={{urlquery .Calendar}}&amp;uid={{urlquery .UID}}" aria-label="{{.AriaLabel}}">
 <span class="title">{{.Summary}}</span>
 <span class="meta" aria-hidden="true"><span class="time">{{.TimeLabel}}</span>{{if .Location}}<span class="location">{{.Location}}</span>{{end}}</span>
 </a></li>

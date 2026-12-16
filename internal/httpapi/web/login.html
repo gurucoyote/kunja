@@ -4,22 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2f4b3c">
+<meta name="base-path" content="{{$.BasePath}}">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="{{.AppTitle}}">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/app-icon-192.png" sizes="192x192" type="image/png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="{{$.BasePath}}manifest.webmanifest">
+<link rel="icon" href="{{$.BasePath}}app-icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="{{$.BasePath}}apple-touch-icon.png">
 <title>Anmeldung - {{.AppTitle}}</title>
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="{{$.BasePath}}static/app.css">
 </head>
 <body class="login-page">
 <main class="login">
 <h1>Anmelden</h1>
 {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
 {{if .NoUsers}}<p>Noch keine Benutzer angelegt. Der erste Admin wird per API eingerichtet.</p>{{end}}
-<form method="post" action="/login">
+<form method="post" action="{{$.BasePath}}login">
 <p><label for="email">E-Mail</label>
 <input id="email" name="email" type="email" autocomplete="username" required></p>
 <p><label for="password">Passwort</label>

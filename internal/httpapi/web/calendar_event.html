@@ -4,29 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2f4b3c">
+<meta name="base-path" content="{{$.BasePath}}">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="{{.AppTitle}}">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/app-icon-192.png" sizes="192x192" type="image/png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="{{$.BasePath}}manifest.webmanifest">
+<link rel="icon" href="{{$.BasePath}}app-icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="{{$.BasePath}}apple-touch-icon.png">
 <title>Termin bearbeiten - {{.AppTitle}}</title>
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="{{$.BasePath}}static/app.css">
 </head>
 <body>
 <header class="top">
 
 <span class="context">Termin</span>
-<form method="post" action="/logout" class="logout"><button type="submit">Abmelden</button></form>
+<form method="post" action="{{$.BasePath}}logout" class="logout"><button type="submit">Abmelden</button></form>
 </header>
 <main>
-<p><a href="/calendar?calendar={{urlquery .Calendar}}">Zurück zum Kalender</a></p>
+<p><a href="{{$.BasePath}}calendar?calendar={{urlquery .Calendar}}">Zurück zum Kalender</a></p>
 <h1>Termin bearbeiten</h1>
 {{if .Message}}<p class="status" role="status" aria-live="polite">{{.Message}}</p>{{end}}
 {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
 {{if .Configured}}
-<form method="post" action="/calendar/event" class="edit-form">
+<form method="post" action="{{$.BasePath}}calendar/event" class="edit-form">
 <input type="hidden" name="calendar" value="{{.Calendar}}">
 <input type="hidden" name="uid" value="{{.UID}}">
 <p><label for="e-summary">Titel</label>
@@ -45,10 +46,10 @@
 <textarea id="e-description" name="description" rows="3">{{.Description}}</textarea></p>
 <p class="form-buttons">
 <button type="submit">Termin speichern</button>
-<a class="button" href="/calendar?calendar={{urlquery .Calendar}}">Abbrechen</a>
+<a class="button" href="{{$.BasePath}}calendar?calendar={{urlquery .Calendar}}">Abbrechen</a>
 </p>
 </form>
-<form method="post" action="/calendar/event/delete">
+<form method="post" action="{{$.BasePath}}calendar/event/delete">
 <input type="hidden" name="calendar" value="{{.Calendar}}">
 <input type="hidden" name="uid" value="{{.UID}}">
 <p><button type="submit">Termin löschen</button></p>

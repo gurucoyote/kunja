@@ -54,20 +54,21 @@ func computeWebBuildHash() string {
 
 func (s *Server) webManifest(w http.ResponseWriter, r *http.Request) {
 	title := s.appTitle()
+	base := s.webBase()
 	manifest := webManifestData{
-		ID:              "/",
+		ID:              base,
 		Name:            title,
 		ShortName:       title,
 		Description:     "Aufgaben, Projekte und Kalender.",
-		StartURL:        "/",
-		Scope:           "/",
+		StartURL:        base,
+		Scope:           base,
 		Display:         "standalone",
 		BackgroundColor: "#fafaf8",
 		ThemeColor:      "#2f4b3c",
 		Icons: []manifestIcon{
-			{Src: "/app-icon-192.png", Sizes: "192x192", Type: "image/png"},
-			{Src: "/app-icon-512.png", Sizes: "512x512", Type: "image/png"},
-			{Src: "/app-icon-512.png", Sizes: "512x512", Type: "image/png", Purpose: "maskable"},
+			{Src: s.path("/app-icon-192.png"), Sizes: "192x192", Type: "image/png"},
+			{Src: s.path("/app-icon-512.png"), Sizes: "512x512", Type: "image/png"},
+			{Src: s.path("/app-icon-512.png"), Sizes: "512x512", Type: "image/png", Purpose: "maskable"},
 		},
 	}
 	w.Header().Set("Content-Type", "application/manifest+json")
@@ -92,8 +93,9 @@ func (s *Server) webAppIcon(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) webServiceWorker(w http.ResponseWriter, r *http.Request) {
 	js := strings.ReplaceAll(webSWJS, "__BUILD_HASH__", webBuildHash)
+	js = strings.ReplaceAll(js, "__BASE_PATH__", s.webBase())
 	w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
-	w.Header().Set("Service-Worker-Allowed", "/")
+	w.Header().Set("Service-Worker-Allowed", s.webBase())
 	w.Header().Set("Cache-Control", "max-age=0, must-revalidate")
 	w.Header().Set("ETag", `"`+webBuildHash+`"`)
 	_, _ = w.Write([]byte(js))

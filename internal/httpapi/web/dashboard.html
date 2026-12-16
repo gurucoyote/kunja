@@ -4,28 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2f4b3c">
+<meta name="base-path" content="{{$.BasePath}}">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="{{.AppTitle}}">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/app-icon-192.png" sizes="192x192" type="image/png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="{{$.BasePath}}manifest.webmanifest">
+<link rel="icon" href="{{$.BasePath}}app-icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="{{$.BasePath}}apple-touch-icon.png">
 <title>{{.Context}} - {{.AppTitle}}</title>
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="{{$.BasePath}}static/app.css">
 </head>
 <body>
 <header class="top">
 
 <span class="context">{{.Context}}</span>
-<form method="post" action="/logout" class="logout"><button type="submit">Abmelden</button></form>
+<form method="post" action="{{$.BasePath}}logout" class="logout"><button type="submit">Abmelden</button></form>
 </header>
 <nav aria-label="Projekte" class="projects">
-<a href="{{.BasePath}}"{{if .AllCurrent}} aria-current="page"{{end}}>Alle ({{.TotalCount}})</a>
+<a href="{{$.BasePath}}"{{if .AllCurrent}} aria-current="page"{{end}}>Alle ({{.TotalCount}})</a>
 {{range .Tabs}}<a href="{{$.BasePath}}?project={{.ID}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}} ({{.Count}})</a>
-{{end}}<a href="/recent">Kürzlich</a><a href="/calendar">Kalender</a></nav>
+{{end}}<a href="{{$.BasePath}}recent">Kürzlich</a><a href="{{$.BasePath}}calendar">Kalender</a></nav>
 <main>
-<form class="quick-add" method="post" action="/tasks">
+<form class="quick-add" method="post" action="{{$.BasePath}}tasks">
 <input type="hidden" name="project_id" value="{{.QuickProjectID}}">
 <input type="hidden" name="next" value="{{.Next}}">
 <label for="qtitle">add task</label>
@@ -41,7 +42,7 @@
 <p class="status" role="status" aria-live="polite">{{.Message}}</p>
 <details class="new-project">
 <summary>Neues Projekt</summary>
-<form method="post" action="/projects">
+<form method="post" action="{{$.BasePath}}projects">
 <p><label for="new-project-title">Projekttitel</label>
 <input id="new-project-title" name="title" type="text" required></p>
 <p><label for="new-project-description">Beschreibung</label>
@@ -54,7 +55,7 @@
 <ul class="tasks" id="task-list">
 {{range .Tasks}}
 <li class="task" data-id="{{.ID}}">
-<a class="task-row" href="/tasks/{{.ID}}/menu" aria-label="{{.AriaLabel}}" data-detail="/tasks/{{.ID}}">
+<a class="task-row" href="{{$.BasePath}}tasks/{{.ID}}/menu" aria-label="{{.AriaLabel}}" data-detail="{{$.BasePath}}tasks/{{.ID}}">
 <span class="title">{{.Title}}</span>
 <span class="meta" aria-hidden="true">
 {{if .Project}}<span class="project">{{.Project}}</span>{{end}}
@@ -68,10 +69,10 @@
 </span>
 </a>
 <div class="row-menu" hidden>
-<form method="post" action="/tasks/{{.ID}}/finish"><input type="hidden" name="next" value="{{$.Next}}"><button type="submit">Fertig</button></form>
-<a href="/tasks/{{.ID}}/edit">Bearbeiten</a>
-<a href="/tasks/{{.ID}}">Details</a>
-<form method="post" action="/tasks/{{.ID}}/delete"><input type="hidden" name="next" value="{{$.Next}}"><button type="submit">Löschen</button></form>
+<form method="post" action="{{$.BasePath}}tasks/{{.ID}}/finish"><input type="hidden" name="next" value="{{$.Next}}"><button type="submit">Fertig</button></form>
+<a href="{{$.BasePath}}tasks/{{.ID}}/edit">Bearbeiten</a>
+<a href="{{$.BasePath}}tasks/{{.ID}}">Details</a>
+<form method="post" action="{{$.BasePath}}tasks/{{.ID}}/delete"><input type="hidden" name="next" value="{{$.Next}}"><button type="submit">Löschen</button></form>
 </div>
 </li>
 {{end}}
@@ -80,6 +81,6 @@
 <p class="empty">nichts offen. Neue Aufgabe oben eintragen.</p>
 {{end}}
 </main>
-<script src="/static/app.js"></script>
+<script src="{{$.BasePath}}static/app.js"></script>
 </body>
 </html>

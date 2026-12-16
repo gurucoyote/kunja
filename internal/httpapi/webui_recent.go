@@ -21,6 +21,7 @@ type recentRow struct {
 
 type recentPage struct {
 	AppTitle    string
+	BasePath    string
 	Context     string
 	AllCurrent  bool
 	TotalCount  int
@@ -88,6 +89,7 @@ func (s *Server) webRecent(w http.ResponseWriter, r *http.Request) {
 
 	page := recentPage{
 		AppTitle:   s.appTitle(),
+		BasePath:   s.webBase(),
 		Context:    "Alle Projekte",
 		AllCurrent: projectID == 0,
 		TotalCount: len(openTasks),

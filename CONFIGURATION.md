@@ -11,6 +11,7 @@ server instance gets its own file passed with `--config`.
 listen: "127.0.0.1:8080"
 database: "/root/kronach-local/kronach.db"
 title: "GC & Bird Aufgaben"
+base_path: "/tasks/gc_und_bird"
 secure_cookies: false
 
 smtp:
@@ -28,6 +29,14 @@ caldav:
 
 - `title`: instance name used in page titles, the manifest and the iPhone/iPad
   home screen icon. Default: `Aufgaben`.
+- `base_path`: optional URL prefix for this instance, for example
+  `/tasks/gc_und_bird`. Empty or `/` serves the instance at the root. All
+  routes, links, redirects, cookies, the manifest and the service worker live
+  below the prefix; requests outside it return 404. The value must start with
+  `/` and may contain only ASCII letters, digits and `-`, `_`, `.`, `~` per
+  path segment;
+  a trailing slash is removed and `..`/`.` segments are rejected. `khd` exits
+  at startup on an invalid value.
 - `listen` / `database`: listen address and SQLite file. Defaults `:8080` and
   `kronach.db`.
 - `secure_cookies`: set true behind HTTPS.
@@ -36,7 +45,8 @@ caldav:
 - `caldav.*`: optional calendar bridge. Missing values leave the calendar in
   the explicit "not configured" state.
 
-Flags such as `--addr`, `--db`, `--title` and `--smtp-*` override the file.
+Flags such as `--addr`, `--db`, `--title`, `--base-path` and `--smtp-*`
+override the file.
 The legacy environment variables `SMTP_*` and `CALDAV_*` remain as fallback
 when the file does not set them. An explicitly passed `--config` that does not
 exist makes `khd` exit with an error. Unknown keys, including the CLI keys
@@ -44,9 +54,26 @@ exist makes `khd` exit with an error. Unknown keys, including the CLI keys
 
 ## CLI keys
 
-- `baseUrl` – server URL used by `kh`
+- `baseUrl` – server URL used by `kh`, including the base path when the server
+  runs below one (for example `https://example.org/tasks/gc_und_bird`)
 - `token` – bearer token written by `kh login`
 - `username` – optional login email
+
+## Reverse proxy
+
+For a prefix such as `/tasks/gc_und_bird`, point nginx at the instance without
+stripping the prefix so `khd` sees the path it generates:
+
+```nginx
+location /tasks/gc_und_bird {
+    proxy_pass http://127.0.0.1:8081;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+Leave `base_path` empty when the proxy strips the prefix instead and forwards
+the request to the instance root.
 
 ## Files in the config directory
 

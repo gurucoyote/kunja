@@ -39,7 +39,7 @@ func renderTemplate(w http.ResponseWriter, name string, data any) {
 func (s *Server) currentWebUser(w http.ResponseWriter, r *http.Request) (tracker.User, bool) {
 	user, err := s.currentUser(r)
 	if err != nil {
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		http.Redirect(w, r, s.path("/login"), http.StatusSeeOther)
 		return tracker.User{}, false
 	}
 	return user, true
@@ -49,34 +49,35 @@ func (s *Server) currentWebUser(w http.ResponseWriter, r *http.Request) (tracker
 
 type loginPage struct {
 	AppTitle string
+	BasePath string
 	Error    string
 	NoUsers  bool
 }
 
 func (s *Server) webLoginPage(w http.ResponseWriter, r *http.Request) {
 	if _, err := s.currentUser(r); err == nil {
-		http.Redirect(w, r, "/", http.StatusSeeOther)
+		http.Redirect(w, r, s.path("/"), http.StatusSeeOther)
 		return
 	}
 	n, _ := s.Store.CountUsers(r.Context())
-	renderTemplate(w, "login.html", loginPage{AppTitle: s.appTitle(), NoUsers: n == 0})
+	renderTemplate(w, "login.html", loginPage{AppTitle: s.appTitle(), BasePath: s.webBase(), NoUsers: n == 0})
 }
 
 func (s *Server) webLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
-		renderTemplate(w, "login.html", loginPage{AppTitle: s.appTitle(), Error: "Ungültige Eingabe."})
+		renderTemplate(w, "login.html", loginPage{AppTitle: s.appTitle(), BasePath: s.webBase(), Error: "Ungültige Eingabe."})
 		return
 	}
 	user, err := s.Store.Authenticate(r.Context(), r.FormValue("email"), r.FormValue("password"))
 	if err != nil {
-		renderTemplate(w, "login.html", loginPage{AppTitle: s.appTitle(), Error: "E-Mail oder Passwort stimmt nicht."})
+		renderTemplate(w, "login.html", loginPage{AppTitle: s.appTitle(), BasePath: s.webBase(), Error: "E-Mail oder Passwort stimmt nicht."})
 		return
 	}
 	if _, err := s.issueSession(r.Context(), w, user); err != nil {
-		renderTemplate(w, "login.html", loginPage{AppTitle: s.appTitle(), Error: "Anmeldung fehlgeschlagen."})
+		renderTemplate(w, "login.html", loginPage{AppTitle: s.appTitle(), BasePath: s.webBase(), Error: "Anmeldung fehlgeschlagen."})
 		return
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, s.path("/"), http.StatusSeeOther)
 }
 
 func (s *Server) webLogout(w http.ResponseWriter, r *http.Request) {
@@ -84,9 +85,9 @@ func (s *Server) webLogout(w http.ResponseWriter, r *http.Request) {
 		_ = s.Store.DeleteSession(r.Context(), cookie.Value)
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name: SessionCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true,
+		Name: SessionCookieName, Value: "", Path: s.cookiePath(), MaxAge: -1, HttpOnly: true,
 	})
-	http.Redirect(w, r, "/login", http.StatusSeeOther)
+	http.Redirect(w, r, s.path("/login"), http.StatusSeeOther)
 }
 
 // ------------------------------------------------------------ dashboard ---
@@ -173,7 +174,7 @@ func (s *Server) webDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	page := dashboardPage{
 		AppTitle:   s.appTitle(),
-		BasePath:   "/",
+		BasePath:   s.webBase(),
 		Context:    "Alle Projekte",
 		AllCurrent: projectID == 0,
 		TotalCount: len(tasks),
@@ -181,9 +182,9 @@ func (s *Server) webDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	if projectID != 0 {
 		page.Context = projectTitles[projectID]
-		page.Next = "/?project=" + strconv.FormatInt(projectID, 10)
+		page.Next = s.path("/?project=" + strconv.FormatInt(projectID, 10))
 	} else {
-		page.Next = "/"
+		page.Next = s.path("/")
 	}
 	for _, p := range projects {
 		page.Tabs = append(page.Tabs, tabView{
@@ -224,20 +225,20 @@ func (s *Server) webCreateProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := r.ParseForm(); err != nil {
-		http.Redirect(w, r, "/?msg="+url.QueryEscape("Fehler: Ungültige Eingabe."), http.StatusSeeOther)
+		http.Redirect(w, r, s.path("/?msg=")+url.QueryEscape("Fehler: Ungültige Eingabe."), http.StatusSeeOther)
 		return
 	}
 	title := strings.TrimSpace(r.FormValue("title"))
 	if title == "" {
-		http.Redirect(w, r, "/?msg="+url.QueryEscape("Fehler: Projekttitel fehlt."), http.StatusSeeOther)
+		http.Redirect(w, r, s.path("/?msg=")+url.QueryEscape("Fehler: Projekttitel fehlt."), http.StatusSeeOther)
 		return
 	}
 	p, err := s.Store.CreateProject(r.Context(), title, strings.TrimSpace(r.FormValue("description")))
 	if err != nil {
-		http.Redirect(w, r, "/?msg="+url.QueryEscape("Fehler: "+err.Error()), http.StatusSeeOther)
+		http.Redirect(w, r, s.path("/?msg=")+url.QueryEscape("Fehler: "+err.Error()), http.StatusSeeOther)
 		return
 	}
-	http.Redirect(w, r, "/?project="+strconv.FormatInt(p.ID, 10)+"&msg="+url.QueryEscape("Projekt angelegt"), http.StatusSeeOther)
+	http.Redirect(w, r, s.path("/?project=")+strconv.FormatInt(p.ID, 10)+"&msg="+url.QueryEscape("Projekt angelegt"), http.StatusSeeOther)
 }
 
 func (s *Server) rowView(t tracker.Task, today string, todayDate time.Time, names map[int64]string, showProject bool, projectTitle string) rowView {
@@ -393,14 +394,14 @@ func (s *Server) webQuickAdd(w http.ResponseWriter, r *http.Request) {
 		OwnerID: user.ID, AssigneeIDs: []int64{user.ID},
 	})
 	if err != nil {
-		redirectWithMessage(w, r, "/", r.FormValue("next"), "Fehler: "+err.Error())
+		s.redirectWithMessage(w, r, s.path("/"), r.FormValue("next"), "Fehler: "+err.Error())
 		return
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name: projectCookie, Value: strconv.FormatInt(projectID, 10), Path: "/",
+		Name: projectCookie, Value: strconv.FormatInt(projectID, 10), Path: s.cookiePath(),
 		MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode, HttpOnly: true,
 	})
-	redirectWithMessage(w, r, "/", r.FormValue("next"), "Angelegt: "+task.Title)
+	s.redirectWithMessage(w, r, s.path("/"), r.FormValue("next"), "Angelegt: "+task.Title)
 }
 
 func (s *Server) webAction(w http.ResponseWriter, r *http.Request) {
@@ -450,10 +451,10 @@ func (s *Server) webAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		redirectWithMessage(w, r, "/", next, "Fehler: "+err.Error())
+		s.redirectWithMessage(w, r, s.path("/"), next, "Fehler: "+err.Error())
 		return
 	}
-	redirectWithMessage(w, r, "/", next, msg)
+	s.redirectWithMessage(w, r, s.path("/"), next, msg)
 }
 
 func (s *Server) finishMessage(ctx context.Context, task tracker.Task) string {
@@ -479,17 +480,17 @@ func (s *Server) webComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = r.ParseForm()
-	detail := "/tasks/" + strconv.FormatInt(id, 10)
+	detail := s.path("/tasks/" + strconv.FormatInt(id, 10))
 	if err := s.Store.AddComment(r.Context(), id, user.ID, r.FormValue("body")); err != nil {
-		redirectWithMessage(w, r, detail, "", "Fehler: "+err.Error())
+		s.redirectWithMessage(w, r, detail, "", "Fehler: "+err.Error())
 		return
 	}
-	redirectWithMessage(w, r, detail, "", "Kommentar gespeichert")
+	s.redirectWithMessage(w, r, detail, "", "Kommentar gespeichert")
 }
 
-func redirectWithMessage(w http.ResponseWriter, r *http.Request, fallback, next, msg string) {
+func (s *Server) redirectWithMessage(w http.ResponseWriter, r *http.Request, fallback, next, msg string) {
 	target := fallback
-	if isLocalPath(next) {
+	if s.isLocalPath(next) {
 		target = next
 	}
 	u, err := url.Parse(target)
@@ -502,8 +503,15 @@ func redirectWithMessage(w http.ResponseWriter, r *http.Request, fallback, next,
 	http.Redirect(w, r, u.String(), http.StatusSeeOther)
 }
 
-func isLocalPath(p string) bool {
-	return strings.HasPrefix(p, "/") && !strings.HasPrefix(p, "//")
+func (s *Server) isLocalPath(p string) bool {
+	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") {
+		return false
+	}
+	base := s.basePrefix()
+	if base == "" {
+		return true
+	}
+	return p == base || strings.HasPrefix(p, base+"/")
 }
 
 // ---------------------------------------------------------------- detail ---
@@ -523,6 +531,7 @@ type historyView struct {
 
 type detailPage struct {
 	AppTitle      string
+	BasePath      string
 	Task          tracker.Task
 	Context       string
 	BackHref      string
@@ -589,13 +598,14 @@ func (s *Server) detailData(r *http.Request, user tracker.User, id int64) (detai
 	}
 	page := detailPage{
 		AppTitle:      s.appTitle(),
+		BasePath:      s.webBase(),
 		Task:          task,
 		StateLabel:    stateWord(task.State),
 		ApprovedNames: joinNames(tracker.CountedApprovers(task, task.Approvals), names),
 		OwnerName:     names[task.OwnerID],
 		AssigneeNames: joinNames(task.AssigneeIDs, names),
 		PriorityLabel: priorityWord(task.Priority),
-		BackHref:      "/?project=" + strconv.FormatInt(task.ProjectID, 10),
+		BackHref:      s.path("/?project=" + strconv.FormatInt(task.ProjectID, 10)),
 		ParentID:      parentIDValue(task),
 	}
 	for _, p := range projects {
@@ -659,6 +669,7 @@ type parentOption struct {
 
 type editPage struct {
 	AppTitle  string
+	BasePath  string
 	Task      tracker.Task
 	Projects  []tracker.Project
 	Users     []tracker.User
@@ -711,6 +722,7 @@ func (s *Server) editData(r *http.Request, id int64, errMsg string) (editPage, e
 	}
 	page := editPage{
 		AppTitle: s.appTitle(),
+		BasePath: s.webBase(),
 		Task:     task,
 		Projects: projects,
 		Users:    users,
@@ -777,12 +789,13 @@ func (s *Server) webEditSubmit(w http.ResponseWriter, r *http.Request) {
 		renderTemplate(w, "edit.html", page)
 		return
 	}
-	redirectWithMessage(w, r, "/tasks/"+strconv.FormatInt(id, 10), "", "Gespeichert")
+	s.redirectWithMessage(w, r, s.path("/tasks/"+strconv.FormatInt(id, 10)), "", "Gespeichert")
 	_ = task
 }
 
 type menuPage struct {
 	AppTitle string
+	BasePath string
 	Task     tracker.Task
 	BackHref string
 	Message  string
@@ -809,8 +822,9 @@ func (s *Server) webMenu(w http.ResponseWriter, r *http.Request) {
 	}
 	renderTemplate(w, "menu.html", menuPage{
 		AppTitle: s.appTitle(),
+		BasePath: s.webBase(),
 		Task:     task,
-		BackHref: "/?project=" + strconv.FormatInt(task.ProjectID, 10),
+		BackHref: s.path("/?project=" + strconv.FormatInt(task.ProjectID, 10)),
 		Message:  r.URL.Query().Get("msg"),
 	})
 }

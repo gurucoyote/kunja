@@ -4,26 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2f4b3c">
+<meta name="base-path" content="{{$.BasePath}}">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="{{.AppTitle}}">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/app-icon-192.png" sizes="192x192" type="image/png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="{{$.BasePath}}manifest.webmanifest">
+<link rel="icon" href="{{$.BasePath}}app-icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="{{$.BasePath}}apple-touch-icon.png">
 <title>Kürzlich - {{.AppTitle}}</title>
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="{{$.BasePath}}static/app.css">
 </head>
 <body>
 <header class="top">
 
 <span class="context">{{.Context}}</span>
-<form method="post" action="/logout" class="logout"><button type="submit">Abmelden</button></form>
+<form method="post" action="{{$.BasePath}}logout" class="logout"><button type="submit">Abmelden</button></form>
 </header>
 <nav aria-label="Projekte" class="projects">
-<a href="/recent"{{if .AllCurrent}} aria-current="page"{{end}}>Alle ({{.TotalCount}})</a>
-{{range .Tabs}}<a href="/recent?project={{.ID}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}} ({{.Count}})</a>
-{{end}}<a href="/">Aufgaben</a><a href="/recent" aria-current="page">Kürzlich</a><a href="/calendar">Kalender</a></nav>
+<a href="{{$.BasePath}}recent"{{if .AllCurrent}} aria-current="page"{{end}}>Alle ({{.TotalCount}})</a>
+{{range .Tabs}}<a href="{{$.BasePath}}recent?project={{.ID}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}} ({{.Count}})</a>
+{{end}}<a href="{{$.BasePath}}">Aufgaben</a><a href="{{$.BasePath}}recent" aria-current="page">Kürzlich</a><a href="{{$.BasePath}}calendar">Kalender</a></nav>
 <main>
 <h1>Kürzlich</h1>
 {{if .Message}}<p class="status" role="status" aria-live="polite">{{.Message}}</p>{{end}}
@@ -31,7 +32,7 @@
 <h2>Wartet auf Abzeichnung</h2>
 <ul class="tasks">
 {{range .WaitingRows}}
-<li><a class="task-row" href="/tasks/{{.ID}}" aria-label="{{.AriaLabel}}">
+<li><a class="task-row" href="{{$.BasePath}}tasks/{{.ID}}" aria-label="{{.AriaLabel}}">
 <span class="title">{{.Title}}</span>
 <span class="meta" aria-hidden="true">{{if .Project}}<span class="project">{{.Project}}</span>{{end}}<span class="state">fertig</span>{{if .Waiting}}<span class="waiting">wartet auf {{.Waiting}}</span>{{end}}<span class="date">{{.Date}}</span></span>
 </a></li>
@@ -42,7 +43,7 @@
 <h2>Kürzlich abgeschlossen</h2>
 <ul class="tasks">
 {{range .ClosedRows}}
-<li><a class="task-row" href="/tasks/{{.ID}}" aria-label="{{.AriaLabel}}">
+<li><a class="task-row" href="{{$.BasePath}}tasks/{{.ID}}" aria-label="{{.AriaLabel}}">
 <span class="title">{{.Title}}</span>
 <span class="meta" aria-hidden="true">{{if .Project}}<span class="project">{{.Project}}</span>{{end}}<span class="state">{{.StateWord}}</span><span class="date">{{.Date}}</span></span>
 </a></li>

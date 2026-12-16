@@ -19,8 +19,9 @@ into `internal/tracker` and `internal/httpapi`.
   after every mutation and is never accepted from a client.
 - `internal/httpapi/`: routes, auth (session cookie or bearer token), JSON
   encoding, error-to-status mapping, server-rendered web UI and embedded assets.
-- `internal/serverconfig/`: YAML server configuration (`title`, `listen`,
-  `database`, SMTP, CalDAV), shared per-user file plus `--config` per instance.
+- `internal/serverconfig/`: YAML server configuration (`title`, `base_path`,
+  `listen`, `database`, SMTP, CalDAV), shared per-user file plus `--config` per
+  instance.
 - `internal/caldav/`: CalDAV client bridge; credentials stay on the server.
 - `internal/notify/`: SMTP email notifications for overdue and reminder
   triggers.
@@ -74,7 +75,10 @@ gate: CI runs it and requires no diff in `go.mod`/`go.sum`.
   hashes; CLI exports use mode 0600. Never log or paste dump contents.
 - Server runtime configuration comes from YAML (`~/.config/kronach/config.yaml`
   or `--config`), with flags overriding it; the instance `title` drives page
-  titles, manifest and home-screen name.
+  titles, manifest and home-screen name. A configured `base_path` prefixes every
+  route, link, redirect, cookie, manifest asset and service worker path; the
+  instance returns 404 outside that prefix. Keep one instance per base path
+  instead of adding tenancy to the data model.
 - Web UI follows `docs/design/tracker-server.md`: one focusable element per
   project tab and per task row, row-local action menu, explicit Save/Cancel,
   no project name "Kronach" anywhere in the UI. Keep the screenreader rules in

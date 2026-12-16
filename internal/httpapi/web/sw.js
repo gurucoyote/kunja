@@ -1,12 +1,13 @@
 const BUILD_HASH = "__BUILD_HASH__";
+const BASE_PATH = "__BASE_PATH__";
 const CACHE = "kronach-static-" + BUILD_HASH;
 const ASSETS = [
-  "/static/app.css",
-  "/static/app.js",
-  "/manifest.webmanifest",
-  "/app-icon-192.png",
-  "/app-icon-512.png",
-  "/apple-touch-icon.png"
+  BASE_PATH + "/static/app.css",
+  BASE_PATH + "/static/app.js",
+  BASE_PATH + "/manifest.webmanifest",
+  BASE_PATH + "/app-icon-192.png",
+  BASE_PATH + "/app-icon-512.png",
+  BASE_PATH + "/apple-touch-icon.png"
 ];
 
 self.addEventListener("install", (event) => {
@@ -40,11 +41,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   const isAsset =
-    url.pathname.startsWith("/static/") ||
-    url.pathname === "/manifest.webmanifest" ||
-    url.pathname === "/app-icon-192.png" ||
-    url.pathname === "/app-icon-512.png" ||
-    url.pathname === "/apple-touch-icon.png";
+    url.pathname.startsWith(BASE_PATH + "/static/") ||
+    url.pathname === BASE_PATH + "/manifest.webmanifest" ||
+    url.pathname === BASE_PATH + "/app-icon-192.png" ||
+    url.pathname === BASE_PATH + "/app-icon-512.png" ||
+    url.pathname === BASE_PATH + "/apple-touch-icon.png";
   if (!isAsset) {
     return;
   }
