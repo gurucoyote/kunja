@@ -101,15 +101,20 @@ den Lebenszyklus; `edit` ändert nur Inhalte. `projects`, `project-new`,
 Benutzerverwaltung (Admin):
 
     ./kh --script user-new "Pe" pe@example.org --admin
+    ./kh --script user-edit pe@example.org --name "Pe" --email pe@example.org
+    ./kh --script user-edit 2 --admin=false
     ./kh --script user-password pe@example.org
     ./kh --script user-password 2
 
 `user-new NAME EMAIL [PASSWORD]` legt einen Nutzer an (`--admin` macht ihn zum
-Admin), `user-password USER [PASSWORD]` setzt das Passwort eines Nutzers (ID,
-E-Mail oder Name). Ohne Passwortangabe kommt eine verdeckte Terminalabfrage;
-als Argument eignen sich die Befehle für Skripte. Ein Admin kann jedes Passwort
-zurücksetzen, andere Nutzer nur ihr eigenes. Ohne `--script` startet nach dem
-Befehl die interaktive Eingabe.
+Admin), `user-edit USER` ändert Name, E-Mail oder Admin-Flag (`--name`,
+`--email`, `--admin`; `--admin=false` entfernt das Admin-Recht) und
+`user-password USER [PASSWORD]` setzt das Passwort eines Nutzers (ID, E-Mail
+oder Name). Benutzerverwaltung ist Admins vorbehalten; der letzte Admin kann
+nicht herabgestuft werden. Ohne Passwortangabe kommt eine verdeckte
+Terminalabfrage; als Argument eignen sich die Befehle für Skripte. Ein Admin
+kann jedes Passwort zurücksetzen, andere Nutzer nur ihr eigenes. Ohne
+`--script` startet nach dem Befehl die interaktive Eingabe.
 
 Der Kalender nutzt dieselbe API:
 

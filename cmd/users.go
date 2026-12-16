@@ -126,7 +126,73 @@ echo.`,
 	},
 }
 
+var userEditCmd = &cobra.Command{
+	Use:   "user-edit USER [--name NAME] [--email EMAIL] [--admin[=true|false]]",
+	Short: "Edit a user's name, email or admin role (admin only)",
+	Long: `Edit a user through the kronach API (admin only).
+
+USER is an ID, email or name. Give at least one of --name, --email or
+--admin. Use --admin=false to remove admin rights; the last remaining admin
+cannot be demoted.`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		ref := strings.TrimSpace(args[0])
+		if ref == "" {
+			return fmt.Errorf("user is required")
+		}
+		nameChanged := cmd.Flags().Changed("name")
+		emailChanged := cmd.Flags().Changed("email")
+		adminChanged := cmd.Flags().Changed("admin")
+		if !nameChanged && !emailChanged && !adminChanged {
+			return fmt.Errorf("give at least one of --name, --email or --admin")
+		}
+		c, err := currentTrackerClient()
+		if err != nil {
+			return err
+		}
+		id, err := resolveUserRef(cmd, c, ref)
+		if err != nil {
+			return err
+		}
+		var name, email *string
+		var admin *bool
+		if nameChanged {
+			v, _ := cmd.Flags().GetString("name")
+			name = &v
+		}
+		if emailChanged {
+			v, _ := cmd.Flags().GetString("email")
+			email = &v
+		}
+		if adminChanged {
+			v, _ := cmd.Flags().GetBool("admin")
+			admin = &v
+		}
+		user, err := c.updateUser(cmd.Context(), id, name, email, admin)
+		if err != nil {
+			return err
+		}
+		if Verbose {
+			raw, err := json.MarshalIndent(user, "", "  ")
+			if err != nil {
+				return err
+			}
+			fmt.Println(string(raw))
+			return nil
+		}
+		role := ""
+		if user.IsAdmin {
+			role = " (admin)"
+		}
+		fmt.Printf("Updated user #%d: %s <%s>%s\n", user.ID, user.Name, user.Email, role)
+		return nil
+	},
+}
+
 func init() {
 	userNewCmd.Flags().Bool("admin", false, "create an admin user")
-	rootCmd.AddCommand(userNewCmd, userPasswordCmd)
+	userEditCmd.Flags().String("name", "", "new display name")
+	userEditCmd.Flags().String("email", "", "new email address")
+	userEditCmd.Flags().Bool("admin", false, "grant or remove admin rights (use --admin=false to remove)")
+	rootCmd.AddCommand(userNewCmd, userEditCmd, userPasswordCmd)
 }

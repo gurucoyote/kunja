@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/gurucoyote/kronach/internal/tracker"
@@ -175,6 +176,82 @@ func TestUserManagement(t *testing.T) {
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("bearer request = %d", resp.StatusCode)
+	}
+}
+
+func TestUserEdit(t *testing.T) {
+	c, _ := newAPI(t)
+	c.setup()
+	pe := c.createUser("Pe", "pe@example.org", "pe-passwort-123", false)
+	peID := id(pe["id"])
+	martinID := id(c.user["id"])
+
+	// A non-admin may not edit users, even their own record.
+	peClient := &apiClient{t: t, base: c.base, client: &http.Client{Jar: mustJar(t)}}
+	peClient.do(http.MethodPost, "/api/login", map[string]any{
+		"email": "pe@example.org", "password": "pe-passwort-123",
+	}, http.StatusOK)
+	peClient.do(http.MethodPatch, "/api/users/"+itoa(peID),
+		map[string]any{"name": "Pe Neu"}, http.StatusForbidden)
+
+	// A partial update changes only the supplied fields.
+	updated := c.do(http.MethodPatch, "/api/users/"+itoa(peID),
+		map[string]any{"name": "Pe Neu"}, http.StatusOK)
+	if updated["name"] != "Pe Neu" || updated["email"] != "pe@example.org" || updated["is_admin"] != false {
+		t.Fatalf("partial update = %v", updated)
+	}
+
+	// Email is normalized; promoting to admin works and the name is kept.
+	updated = c.do(http.MethodPatch, "/api/users/"+itoa(peID),
+		map[string]any{"email": " Pe.Neu@Example.ORG ", "is_admin": true}, http.StatusOK)
+	if updated["email"] != "pe.neu@example.org" || updated["name"] != "Pe Neu" || updated["is_admin"] != true {
+		t.Fatalf("email/admin update = %v", updated)
+	}
+	newClient := &apiClient{t: t, base: c.base, client: &http.Client{Jar: mustJar(t)}}
+	newClient.do(http.MethodPost, "/api/login", map[string]any{
+		"email": "pe.neu@example.org", "password": "pe-passwort-123",
+	}, http.StatusOK)
+
+	// Duplicate email is rejected and leaves the address unchanged.
+	dup := c.do(http.MethodPatch, "/api/users/"+itoa(peID),
+		map[string]any{"email": "martin@example.org"}, http.StatusBadRequest)
+	if msg, _ := dup["error"].(string); !strings.Contains(msg, "email already in use") {
+		t.Fatalf("duplicate email error = %v", dup)
+	}
+	users := c.do(http.MethodGet, "/api/users", nil, http.StatusOK)
+	list := users["list"].([]any)
+	for _, raw := range list {
+		u := raw.(map[string]any)
+		if id(u["id"]) == peID && u["email"] != "pe.neu@example.org" {
+			t.Fatalf("email changed after rejected update: %v", u)
+		}
+	}
+
+	// Empty update and unknown user are rejected.
+	c.do(http.MethodPatch, "/api/users/"+itoa(peID), map[string]any{}, http.StatusBadRequest)
+	c.do(http.MethodPatch, "/api/users/99999", map[string]any{"name": "Niemand"}, http.StatusNotFound)
+
+	// An admin may demote another admin, but the last admin cannot be demoted.
+	c.do(http.MethodPatch, "/api/users/"+itoa(peID), map[string]any{"is_admin": false}, http.StatusOK)
+	last := c.do(http.MethodPatch, "/api/users/"+itoa(martinID), map[string]any{"is_admin": false}, http.StatusBadRequest)
+	if msg, _ := last["error"].(string); !strings.Contains(msg, "last admin") {
+		t.Fatalf("last admin error = %v", last)
+	}
+	me := c.do(http.MethodGet, "/api/me", nil, http.StatusOK)
+	if me["is_admin"] != true {
+		t.Fatalf("last admin lost role: %v", me)
+	}
+
+	// Editing requires authentication.
+	req, _ := http.NewRequest(http.MethodPatch, c.base+"/api/users/"+itoa(peID), bytes.NewReader([]byte(`{"name":"X"}`)))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated edit = %d", resp.StatusCode)
 	}
 }
 

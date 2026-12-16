@@ -164,10 +164,21 @@ cli_users=$("$CLI" --script users) || { echo "cli users failed"; exit 1; }
 echo "$cli_users" | grep -q "cli-nutzer@example.org>" || { echo "cli users missing created user"; exit 1; }
 if echo "$cli_users" | grep "cli-nutzer@example.org>" | grep -q "(admin)"; then echo "regular user became admin"; exit 1; fi
 echo "$cli_users" | grep -q "cli-admin@example.org> (admin)" || { echo "cli users missing admin flag"; exit 1; }
-cli_password_out=$("$CLI" --script user-password cli-nutzer@example.org cli-passwort-neu-2) || { echo "cli user-password failed"; exit 1; }
+cli_edit_out=$("$CLI" --script user-edit cli-nutzer@example.org --name "CLI Nutzer Neu" --email cli-nutzer-neu@example.org --admin) || { echo "cli user-edit failed"; exit 1; }
+echo "$cli_edit_out" | grep -q "Updated user #" || { echo "cli user-edit output: $cli_edit_out"; exit 1; }
+cli_users=$("$CLI" --script users) || { echo "cli users after edit failed"; exit 1; }
+echo "$cli_users" | grep -q "CLI Nutzer Neu" || { echo "cli user-edit name not listed"; exit 1; }
+echo "$cli_users" | grep -q "cli-nutzer-neu@example.org> (admin)" || { echo "cli user-edit email/admin not listed"; exit 1; }
+if echo "$cli_users" | grep -q "cli-nutzer@example.org>"; then echo "cli user-edit kept old email"; exit 1; fi
+cli_demote_out=$("$CLI" --script user-edit cli-nutzer-neu@example.org --admin=false) || { echo "cli user-edit demote failed"; exit 1; }
+echo "$cli_demote_out" | grep -q "Updated user #" || { echo "cli user-edit demote output: $cli_demote_out"; exit 1; }
+cli_users=$("$CLI" --script users) || { echo "cli users after demote failed"; exit 1; }
+if echo "$cli_users" | grep "cli-nutzer-neu@example.org>" | grep -q "(admin)"; then echo "cli user-edit demote kept admin"; exit 1; fi
+cli_password_out=$("$CLI" --script user-password cli-nutzer-neu@example.org cli-passwort-neu-2) || { echo "cli user-password failed"; exit 1; }
 echo "$cli_password_out" | grep -q "Password changed" || { echo "cli user-password output: $cli_password_out"; exit 1; }
-[ "$(code -X POST "$API/login" -d '{"email":"cli-nutzer@example.org","password":"cli-passwort-neu-2"}')" = 200 ] || { echo "new password login failed"; exit 1; }
-[ "$(code -X POST "$API/login" -d '{"email":"cli-nutzer@example.org","password":"cli-passwort-1"}')" = 401 ] || { echo "old password still works"; exit 1; }
+[ "$(code -X POST "$API/login" -d '{"email":"cli-nutzer-neu@example.org","password":"cli-passwort-neu-2"}')" = 200 ] || { echo "new password login failed"; exit 1; }
+[ "$(code -X POST "$API/login" -d '{"email":"cli-nutzer-neu@example.org","password":"cli-passwort-1"}')" = 401 ] || { echo "old password still works"; exit 1; }
+[ "$(code -X POST "$API/login" -d '{"email":"cli-nutzer@example.org","password":"cli-passwort-neu-2"}')" = 401 ] || { echo "old email still logs in"; exit 1; }
 
 # Full export/import between two live instances via the CLI and HTTP API.
 DUMP_FILE=$(mktemp)

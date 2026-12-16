@@ -313,7 +313,9 @@ formula.
 
 All clients (web UI, CLI, MCP) use the same HTTP API. Auth: session cookie for
 the browser, bearer token for CLI and MCP. Both resolve to a user id; every
-endpoint works on the shared workspace.
+endpoint works on the shared workspace. There is no separate superuser role:
+`is_admin` is the only role, every admin may manage users, and the last admin
+cannot be demoted.
 
     POST   /api/setup                 first admin only, works while no users exist
     POST   /api/login                 {email,password} -> cookie or token
@@ -323,6 +325,7 @@ endpoint works on the shared workspace.
     GET    /api/me
     GET    /api/users
     POST   /api/users                 admin only {name,email,password,is_admin}
+    PATCH  /api/users/{id}            admin only {name?,email?,is_admin?}; last admin cannot be demoted
     POST   /api/users/{id}/password   self or admin
     GET    /api/export                admin only, complete JSON dump
     POST   /api/import                admin only, replaces all data atomically

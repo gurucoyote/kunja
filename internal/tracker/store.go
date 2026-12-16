@@ -234,6 +234,67 @@ func (s *Store) SetUserAdmin(ctx context.Context, id int64, admin bool) error {
 	return mustAffectOne(res)
 }
 
+// UpdateUser applies a partial user update in one transaction. It rejects
+// empty fields, duplicate email addresses and removing the last admin.
+func (s *Store) UpdateUser(ctx context.Context, id int64, patch UserPatch) (User, error) {
+	var out User
+	err := s.withTx(ctx, func(tx *sql.Tx) error {
+		u, err := getUser(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if patch.Name != nil {
+			name := strings.TrimSpace(*patch.Name)
+			if name == "" {
+				return fmt.Errorf("%w: name is required", ErrInvalid)
+			}
+			u.Name = name
+		}
+		if patch.Email != nil {
+			email := strings.ToLower(strings.TrimSpace(*patch.Email))
+			if email == "" {
+				return fmt.Errorf("%w: email is required", ErrInvalid)
+			}
+			var existing int64
+			err := tx.QueryRowContext(ctx,
+				`SELECT id FROM users WHERE email = ? AND id <> ?`, email, id).Scan(&existing)
+			switch {
+			case err == nil:
+				return fmt.Errorf("%w: email already in use", ErrInvalid)
+			case !errors.Is(err, sql.ErrNoRows):
+				return err
+			}
+			u.Email = email
+		}
+		if patch.IsAdmin != nil {
+			if !*patch.IsAdmin && u.IsAdmin {
+				var others int
+				if err := tx.QueryRowContext(ctx,
+					`SELECT COUNT(*) FROM users WHERE is_admin = 1 AND id <> ?`, id).Scan(&others); err != nil {
+					return err
+				}
+				if others == 0 {
+					return fmt.Errorf("%w: cannot remove the last admin", ErrInvalid)
+				}
+			}
+			u.IsAdmin = *patch.IsAdmin
+		}
+		admin := 0
+		if u.IsAdmin {
+			admin = 1
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE users SET name = ?, email = ?, is_admin = ? WHERE id = ?`,
+			u.Name, u.Email, admin, id); err != nil {
+			return err
+		}
+		u.PasswordHash = ""
+		out = u
+		return nil
+	})
+	return out, err
+}
+
 // SetUserPassword stores a new password hash.
 func (s *Store) SetUserPassword(ctx context.Context, id int64, passwordHash string) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, passwordHash, id)

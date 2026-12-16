@@ -172,6 +172,22 @@ func (c *trackerClient) createUser(ctx context.Context, name, email, password st
 	return out, err
 }
 
+func (c *trackerClient) updateUser(ctx context.Context, id int64, name, email *string, admin *bool) (apiUser, error) {
+	payload := map[string]any{}
+	if name != nil {
+		payload["name"] = *name
+	}
+	if email != nil {
+		payload["email"] = *email
+	}
+	if admin != nil {
+		payload["is_admin"] = *admin
+	}
+	var out apiUser
+	err := c.request(ctx, http.MethodPatch, fmt.Sprintf("/api/users/%d", id), payload, &out)
+	return out, err
+}
+
 func (c *trackerClient) setUserPassword(ctx context.Context, id int64, password string) error {
 	return c.request(ctx, http.MethodPost, fmt.Sprintf("/api/users/%d/password", id),
 		map[string]string{"password": password}, nil)

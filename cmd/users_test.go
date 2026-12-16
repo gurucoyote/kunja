@@ -83,6 +83,60 @@ func TestTrackerClientUserAdmin(t *testing.T) {
 	}
 }
 
+func TestTrackerClientUpdateUser(t *testing.T) {
+	var bodies []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPatch || r.URL.Path != "/api/users/8" {
+			t.Errorf("request = %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		if got := r.Header.Get("Authorization"); got != "Bearer tok" {
+			t.Errorf("auth header = %q", got)
+		}
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode body: %v", err)
+		}
+		bodies = append(bodies, body)
+		if len(bodies) == 1 {
+			_, _ = w.Write([]byte(`{"id":8,"name":"Pe Neu","email":"pe-neu@example.org","is_admin":true}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"id":8,"name":"Pe Neu","email":"pe-neu@example.org","is_admin":false}`))
+	}))
+	defer srv.Close()
+
+	c := newTrackerClient(srv.URL, "tok")
+	ctx := t.Context()
+	name := "Pe Neu"
+	admin := true
+	user, err := c.updateUser(ctx, 8, &name, nil, &admin)
+	if err != nil || user.ID != 8 || user.Name != "Pe Neu" || !user.IsAdmin {
+		t.Fatalf("update name/admin = %+v, %v", user, err)
+	}
+	email := "pe-neu@example.org"
+	admin = false
+	if _, err := c.updateUser(ctx, 8, nil, &email, &admin); err != nil {
+		t.Fatalf("update email/admin: %v", err)
+	}
+	if len(bodies) != 2 {
+		t.Fatalf("PATCH requests = %d, want 2", len(bodies))
+	}
+	if bodies[0]["name"] != "Pe Neu" || bodies[0]["is_admin"] != true {
+		t.Errorf("first payload = %#v", bodies[0])
+	}
+	if _, ok := bodies[0]["email"]; ok {
+		t.Errorf("first payload unexpectedly contains email: %#v", bodies[0])
+	}
+	if bodies[1]["email"] != "pe-neu@example.org" || bodies[1]["is_admin"] != false {
+		t.Errorf("second payload = %#v", bodies[1])
+	}
+	if _, ok := bodies[1]["name"]; ok {
+		t.Errorf("second payload unexpectedly contains name: %#v", bodies[1])
+	}
+}
+
 func TestCommandPassword(t *testing.T) {
 	got, err := commandPassword("direkt-passwort", "", func() ([]byte, error) {
 		t.Fatal("reader called when a password argument was given")

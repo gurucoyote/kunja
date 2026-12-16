@@ -9,6 +9,13 @@ type User struct {
 	PasswordHash string `json:"-"`
 }
 
+// UserPatch carries optional user fields; nil leaves the field unchanged.
+type UserPatch struct {
+	Name    *string
+	Email   *string
+	IsAdmin *bool
+}
+
 // Project groups tasks.
 type Project struct {
 	ID          int64  `json:"id"`

@@ -108,6 +108,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/me", s.authed(s.handleMe))
 	mux.Handle("GET /api/users", s.authed(s.handleListUsers))
 	mux.Handle("POST /api/users", s.authed(s.handleCreateUser))
+	mux.Handle("PATCH /api/users/{id}", s.authed(s.handlePatchUser))
 	mux.Handle("POST /api/users/{id}/password", s.authed(s.handleSetPassword))
 	mux.Handle("POST /api/token", s.authed(s.handleIssueToken))
 	mux.Handle("POST /api/password", s.authed(s.handleChangeOwnPassword))
@@ -372,6 +373,39 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request, actor 
 		return
 	}
 	writeJSON(w, http.StatusCreated, user)
+}
+
+func (s *Server) handlePatchUser(w http.ResponseWriter, r *http.Request, actor tracker.User) {
+	if !actor.IsAdmin {
+		writeError(w, tracker.ErrForbidden)
+		return
+	}
+	id, err := pathID(r)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	var req struct {
+		Name  *string `json:"name"`
+		Email *string `json:"email"`
+		Admin *bool   `json:"is_admin"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	if req.Name == nil && req.Email == nil && req.Admin == nil {
+		writeError(w, fmt.Errorf("%w: name, email or is_admin is required", tracker.ErrInvalid))
+		return
+	}
+	user, err := s.Store.UpdateUser(r.Context(), id, tracker.UserPatch{
+		Name: req.Name, Email: req.Email, IsAdmin: req.Admin,
+	})
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, user)
 }
 
 func (s *Server) handleSetPassword(w http.ResponseWriter, r *http.Request, actor tracker.User) {
