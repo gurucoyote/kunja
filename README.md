@@ -135,9 +135,13 @@ angenommenen Freigabe), und nennt bei jedem Termin den Kalender. Kalender mit
 Terminen im gewählten Zeitraum stehen als Reiter vorn, Kalender ohne Termine
 darin unter „Weitere“. Das Formular „Neuer Termin“ steht unter der
 Terminliste und hat eine sichtbare Kalenderauswahl. Kalenderlinks und
-Auswahlfelder nennen Besitzer und Freigaben; bei gleichen Namen wird eine
-kurze Kennung aus der Kalender-URL angehängt (z. B. `Privat [17DC73C8]`), und
-die Kennung sorgt auch dafür, dass der richtige Kalender geöffnet wird.
+Auswahlfelder nennen nur den Besitzer (Kurzname, z. B. `Martin` oder `Pe`) und
+bei Freigaben `geteilt (Anzahl)`; bei gleichen Namen wird eine kurze Kennung
+aus der Kalender-URL angehängt (z. B. `Privat [17DC73C8]`), und die Kennung
+sorgt auch dafür, dass der richtige Kalender geöffnet wird. Nach dem Speichern
+eines neuen Termins bleibt man in „Alle geteilten“ und in der angezeigten
+Woche, wenn der gewählte Kalender dort sichtbar ist; sonst öffnet sich dieser
+Kalender.
 
 ## Export und Import
 

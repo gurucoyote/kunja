@@ -71,6 +71,8 @@
 
 <form method="post" action="{{$.BasePath}}calendar/events" class="edit-form">
 <h2>Neuer Termin</h2>
+{{if .SharedView}}<input type="hidden" name="return" value="shared">{{end}}
+<input type="hidden" name="from" value="{{.From}}">
 <p><label for="c-calendar">Kalender</label>
 <select id="c-calendar" name="calendar" required>
 {{range .FormCalendars}}<option value="{{.Ref}}"{{if .Current}} selected{{end}}>{{.OptionLabel}}</option>

@@ -125,6 +125,7 @@ func newCalendarEnv(t *testing.T, backend CalendarBackend) (*webClient, *apiClie
 	web := &webClient{t: t, base: srv.URL, client: client}
 	api := &apiClient{t: t, base: srv.URL, client: client}
 	api.setup()
+	api.createUser("Pe", "pe@example.org", "pe-passwort-123", false)
 	return web, api, server
 }
 
@@ -259,12 +260,12 @@ func TestCalendarAPI(t *testing.T) {
 func TestCalendarSharedMultiView(t *testing.T) {
 	backend := &fakeCalendarBackend{
 		calendars: []caldav.Calendar{
-			{ID: "Leer", Name: "Leer", URL: "/cal/leer/"},
-			{ID: "Privat", Name: "Privat", URL: "/cal/privat/"},
-			{ID: "Familie", Name: "Familie", URL: "/cal/familie/", Shares: []caldav.Share{{Email: "pe@example.org", Access: "read-write", Accepted: true}}},
-			{ID: "Arbeit", Name: "Arbeit", URL: "/cal/arbeit/", Foreign: true},
-			{ID: "Pending", Name: "Pending", URL: "/cal/pending/", Shares: []caldav.Share{{Email: "other@example.org", Access: "read", Accepted: false}}},
-			{ID: "GeteiltLeer", Name: "GeteiltLeer", URL: "/cal/geteiltleer/", Foreign: true},
+			{ID: "Leer", Name: "Leer", URL: "/cal/leer/", Owner: "Martin Example"},
+			{ID: "Privat", Name: "Privat", URL: "/cal/privat/", Owner: "Martin Example"},
+			{ID: "Familie", Name: "Familie", URL: "/cal/familie/", Owner: "Martin Example", Shares: []caldav.Share{{Email: "pe@example.org", Access: "read-write", Accepted: true}}},
+			{ID: "Arbeit", Name: "Arbeit", URL: "/cal/arbeit/", Owner: "Petra Example", Foreign: true},
+			{ID: "Pending", Name: "Pending", URL: "/cal/pending/", Owner: "Martin Example", Shares: []caldav.Share{{Email: "other@example.org", Access: "read", Accepted: false}}},
+			{ID: "GeteiltLeer", Name: "GeteiltLeer", URL: "/cal/geteiltleer/", Owner: "Petra Example", Foreign: true},
 		},
 		eventsByCalendar: map[string][]caldav.EventSummary{
 			"Privat":  {{UID: "p1", Summary: "Privattermin", Start: "2026-12-16T10:00:00+01:00", End: "2026-12-16T11:00:00+01:00"}},
@@ -283,8 +284,10 @@ func TestCalendarSharedMultiView(t *testing.T) {
 		`<span class="context">Alle geteilten</span>`,
 		`href="/calendar?from=2026-12-15" aria-current="page">Alle geteilten</a>`,
 		`<select id="c-calendar" name="calendar" required>`,
-		`<option value="Familie" selected>Familie - geteilt mit pe@example.org</option>`,
-		`<option value="Privat">Privat</option>`,
+		`<input type="hidden" name="return" value="shared">`,
+		`<input type="hidden" name="from" value="2026-12-15">`,
+		`<option value="Familie" selected>Familie - Martin, geteilt (1)</option>`,
+		`<option value="Privat">Privat - Martin</option>`,
 		`<details class="more-calendars">`,
 		`<summary>Weitere</summary>`,
 		`<span class="calendar">Familie</span>`,
@@ -354,14 +357,59 @@ func TestCalendarSharedMultiView(t *testing.T) {
 	if strings.Contains(body, `<span class="calendar">`) {
 		t.Errorf("single calendar view shows calendar label")
 	}
-	if !strings.Contains(body, `<option value="Privat" selected>Privat</option>`) {
+	if !strings.Contains(body, `<option value="Privat" selected>Privat - Martin</option>`) {
 		t.Errorf("single calendar form does not preselect Privat")
 	}
-	if !strings.Contains(body, `href="/calendar?calendar=Privat&amp;from=2026-12-15" aria-current="page"><span class="cal-name">Privat</span></a>`) {
+	if strings.Contains(body, `<input type="hidden" name="return" value="shared">`) {
+		t.Errorf("single calendar form still carries the shared return marker")
+	}
+	if !strings.Contains(body, `href="/calendar?calendar=Privat&amp;from=2026-12-15" aria-current="page" aria-label="Privat, Martin"><span class="cal-name">Privat</span> <span class="cal-meta">Martin</span></a>`) {
 		t.Errorf("single calendar tab is not marked current")
 	}
 	if !strings.Contains(body, `href="/calendar?calendar=Privat&amp;from=2026-12-22"`) {
 		t.Errorf("next week link did not preserve selected calendar")
+	}
+
+	// Saving from the shared view returns to the shared view and keeps the
+	// shown week when the created calendar belongs there.
+	status, body = web.post("/calendar/events", map[string][]string{
+		"calendar": {"Familie"}, "return": {"shared"}, "from": {"2026-12-22"},
+		"summary": {"Neuer Familietermin"}, "date": {"2026-12-23"},
+		"start_time": {"18:00"}, "end_time": {"19:00"}, "all_day": {""},
+		"description": {""}, "location": {""},
+	})
+	if status != 200 || !strings.Contains(body, "Termin gespeichert") {
+		t.Fatalf("create from shared view status=%d body=%s", status, body)
+	}
+	if backend.createdCalendar != "Familie" {
+		t.Fatalf("created calendar = %q, want Familie", backend.createdCalendar)
+	}
+	if !strings.Contains(body, `<span class="context">Alle geteilten</span>`) {
+		t.Errorf("create from shared view did not return to shared view")
+	}
+	if strings.Contains(body, `<span class="context">Familie</span>`) {
+		t.Errorf("create from shared view jumped into the single-calendar filter")
+	}
+	if !strings.Contains(body, `<h2>2026-12-23</h2>`) {
+		t.Errorf("create from shared view did not preserve the shown week")
+	}
+
+	// If the created calendar is not in the shared view, open it so the new
+	// event is visible.
+	status, body = web.post("/calendar/events", map[string][]string{
+		"calendar": {"Privat"}, "return": {"shared"}, "from": {"2026-12-15"},
+		"summary": {"Neuer Privattermin"}, "date": {"2026-12-16"},
+		"start_time": {"18:00"}, "end_time": {"19:00"}, "all_day": {""},
+		"description": {""}, "location": {""},
+	})
+	if status != 200 || !strings.Contains(body, "Termin gespeichert") {
+		t.Fatalf("create private from shared view status=%d body=%s", status, body)
+	}
+	if backend.createdCalendar != "Privat" {
+		t.Fatalf("created calendar = %q, want Privat", backend.createdCalendar)
+	}
+	if !strings.Contains(body, `<span class="context">Privat</span>`) {
+		t.Errorf("create private from shared view did not open the private calendar")
 	}
 
 	// The chosen period changes which calendars have events and their order.
@@ -407,12 +455,13 @@ func TestCalendarDuplicateNamesShownDistinct(t *testing.T) {
 		t.Fatalf("GET /calendar = %d", status)
 	}
 	for _, want := range []string{
-		`<span class="cal-name">Privat [one]</span> <span class="cal-meta">mein Kalender, geteilt mit Pe Example (pe@example.org)</span>`,
-		`<span class="cal-name">Privat [two]</span> <span class="cal-meta">von Petra Example</span>`,
+		`<span class="cal-name">Privat [one]</span> <span class="cal-meta">Martin, geteilt (1)</span>`,
+		`<span class="cal-name">Privat [two]</span> <span class="cal-meta">Pe, geteilt (1)</span>`,
 		`href="/calendar?calendar=one&amp;from=2026-12-15"`,
 		`href="/calendar?calendar=two&amp;from=2026-12-15"`,
-		`<option value="one" selected>Privat [one] - mein Kalender, geteilt mit Pe Example (pe@example.org)</option>`,
-		`<option value="two">Privat [two] - von Petra Example</option>`,
+		`<option value="one" selected>Privat [one] - Martin, geteilt (1)</option>`,
+		`<option value="two">Privat [two] - Pe, geteilt (1)</option>`,
+		`<option value="Arbeit">Arbeit - Martin</option>`,
 		`<span class="calendar">Privat [one]</span>`,
 		`<span class="calendar">Privat [two]</span>`,
 		`href="/calendar/event?calendar=one&amp;uid=ev-1"`,
@@ -422,10 +471,15 @@ func TestCalendarDuplicateNamesShownDistinct(t *testing.T) {
 			t.Errorf("duplicate calendar page missing %q", want)
 		}
 	}
+	for _, unwanted := range []string{"Pe Example", "pe@example.org", "Petra Example", "Martin Example", "geteilt mit", "mein Kalender"} {
+		if strings.Contains(body, unwanted) {
+			t.Errorf("duplicate calendar page still shows verbose metadata %q", unwanted)
+		}
+	}
 	if strings.Contains(body, "calendar?calendar=Privat") {
 		t.Errorf("duplicate calendars still use the ambiguous display name in links")
 	}
-	if !strings.Contains(body, `aria-label="Privat [one], mein Kalender, geteilt mit Pe Example (pe@example.org)"`) {
+	if !strings.Contains(body, `aria-label="Privat [one], Martin, geteilt (1)"`) {
 		t.Errorf("duplicate calendar tab aria-label missing metadata")
 	}
 
@@ -440,8 +494,44 @@ func TestCalendarDuplicateNamesShownDistinct(t *testing.T) {
 	if !strings.Contains(body, "Termin zwei") || strings.Contains(body, "Termin eins") {
 		t.Errorf("selected duplicate did not show only its own event")
 	}
-	if !strings.Contains(body, `<option value="two" selected>Privat [two] - von Petra Example</option>`) {
+	if !strings.Contains(body, `<option value="two" selected>Privat [two] - Pe, geteilt (1)</option>`) {
 		t.Errorf("selected duplicate form did not preselect the second calendar")
+	}
+}
+
+func TestCalendarOwnerLabelAndShareCount(t *testing.T) {
+	users := []tracker.User{{Name: "Martin"}, {Name: "Pe"}, {Name: "Peter"}}
+	labels := []struct {
+		name string
+		cal  caldav.Calendar
+		want string
+	}{
+		{"full Martin", caldav.Calendar{Owner: "Martin Spernau"}, "Martin"},
+		{"Petra matches Pe", caldav.Calendar{Owner: "Petra Prestele"}, "Pe"},
+		{"longest prefix wins", caldav.Calendar{Owner: "Peter Parker"}, "Peter"},
+		{"unknown owner falls back", caldav.Calendar{Owner: "Other Person"}, "Other Person"},
+		{"empty own uses current user", caldav.Calendar{}, "Martin"},
+		{"empty foreign", caldav.Calendar{Foreign: true}, "anderes Konto"},
+	}
+	for _, tc := range labels {
+		if got := calendarOwnerLabel(tc.cal, users, "Martin"); got != tc.want {
+			t.Errorf("%s: owner label = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	counts := []struct {
+		name string
+		cal  caldav.Calendar
+		want int
+	}{
+		{"own private", caldav.Calendar{}, 0},
+		{"own one share", caldav.Calendar{Shares: []caldav.Share{{Email: "pe@example.org"}}}, 1},
+		{"foreign calendar with us", caldav.Calendar{Foreign: true}, 1},
+		{"foreign with another share", caldav.Calendar{Foreign: true, Shares: []caldav.Share{{Email: "other@example.org"}}}, 2},
+	}
+	for _, tc := range counts {
+		if got := calendarShareCount(tc.cal); got != tc.want {
+			t.Errorf("%s: share count = %d, want %d", tc.name, got, tc.want)
+		}
 	}
 }
 

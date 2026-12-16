@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -82,49 +83,57 @@ func calendarNameKey(name string) string {
 	return strings.ToLower(strings.TrimSpace(name))
 }
 
-func calendarShareLabel(s caldav.Share) string {
-	name := strings.TrimSpace(s.Name)
-	email := strings.TrimSpace(s.Email)
-	var label string
-	switch {
-	case name != "" && email != "" && !strings.EqualFold(name, email):
-		label = name + " (" + email + ")"
-	case name != "":
-		label = name
-	default:
-		label = email
+func ownerMatchesUser(owner, userName string) bool {
+	userName = strings.ToLower(strings.TrimSpace(userName))
+	if userName == "" {
+		return false
 	}
-	if label == "" {
-		label = "?"
-	}
-	if !s.Accepted {
-		label += " (angefragt)"
-	}
-	return label
+	words := strings.Fields(strings.ToLower(owner))
+	return len(words) > 0 && strings.HasPrefix(words[0], userName)
 }
 
-func calendarMeta(c caldav.Calendar) string {
-	var parts []string
+func calendarOwnerLabel(c caldav.Calendar, users []tracker.User, currentUserName string) string {
+	owner := strings.TrimSpace(c.Owner)
+	if owner != "" {
+		best := ""
+		for _, user := range users {
+			name := strings.TrimSpace(user.Name)
+			if ownerMatchesUser(owner, name) && len(name) > len(best) {
+				best = name
+			}
+		}
+		if best != "" {
+			return best
+		}
+		return owner
+	}
+	if !c.Foreign && strings.TrimSpace(currentUserName) != "" {
+		return strings.TrimSpace(currentUserName)
+	}
 	if c.Foreign {
-		if owner := strings.TrimSpace(c.Owner); owner != "" {
-			parts = append(parts, "von "+owner)
-		} else {
-			parts = append(parts, "von anderem Konto")
-		}
-	} else if strings.TrimSpace(c.Owner) != "" {
-		parts = append(parts, "mein Kalender")
+		return "anderes Konto"
 	}
-	if len(c.Shares) > 0 {
-		labels := make([]string, 0, len(c.Shares))
-		for _, share := range c.Shares {
-			labels = append(labels, calendarShareLabel(share))
-		}
-		parts = append(parts, "geteilt mit "+strings.Join(labels, ", "))
-	}
-	return strings.Join(parts, ", ")
+	return "?"
 }
 
-func buildCalendarEntries(cals []caldav.Calendar) []calendarEntry {
+func calendarShareCount(c caldav.Calendar) int {
+	count := len(c.Shares)
+	if c.Foreign {
+		count++
+	}
+	return count
+}
+
+func calendarMeta(c caldav.Calendar, users []tracker.User, currentUserName string) string {
+	owner := calendarOwnerLabel(c, users, currentUserName)
+	count := calendarShareCount(c)
+	if count > 0 {
+		return fmt.Sprintf("%s, geteilt (%d)", owner, count)
+	}
+	return owner
+}
+
+func buildCalendarEntries(cals []caldav.Calendar, users []tracker.User, currentUserName string) []calendarEntry {
 	counts := make(map[string]int, len(cals))
 	for _, cal := range cals {
 		counts[calendarNameKey(cal.Name)]++
@@ -152,7 +161,7 @@ func buildCalendarEntries(cals []caldav.Calendar) []calendarEntry {
 		if dup {
 			label = fmt.Sprintf("%s [%s]", cal.Name, id)
 		}
-		meta := calendarMeta(cal)
+		meta := calendarMeta(cal, users, currentUserName)
 		optionLabel := label
 		ariaLabel := label
 		if meta != "" {
@@ -219,7 +228,8 @@ type eventEditPage struct {
 }
 
 func (s *Server) webCalendar(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.currentWebUser(w, r); !ok {
+	user, ok := s.currentWebUser(w, r)
+	if !ok {
 		return
 	}
 	page := calendarPage{
@@ -245,7 +255,8 @@ func (s *Server) webCalendar(w http.ResponseWriter, r *http.Request) {
 	selected := r.URL.Query().Get("calendar")
 	page.SharedView = selected == ""
 	page.Calendar = selected
-	entries := buildCalendarEntries(cals)
+	users, _ := s.Store.ListUsers(ctx)
+	entries := buildCalendarEntries(cals, users, user.Name)
 	selectedIdx := -1
 	if !page.SharedView {
 		selectedIdx = findCalendarEntry(entries, selected)
@@ -397,20 +408,47 @@ func (s *Server) webCalendarCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = r.ParseForm()
 	calendarName := r.FormValue("calendar")
+	from := strings.TrimSpace(r.FormValue("from"))
+	redirectName := calendarName
+	if r.FormValue("return") == "shared" {
+		redirectName = sharedReturnTarget(r.Context(), backend, calendarName)
+	}
 	summary := strings.TrimSpace(r.FormValue("summary"))
 	start, end, allDay, err := formEventTimes(r)
 	if err != nil || summary == "" {
-		s.redirectCalendar(w, r, calendarName, "Fehler: Titel und gueltige Zeitangaben noetig.")
+		s.redirectCalendarFrom(w, r, redirectName, from, "Fehler: Titel und gueltige Zeitangaben noetig.")
 		return
 	}
 	if _, err := backend.CreateEvent(r.Context(), calendarName, caldav.CreateParams{
 		Summary: summary, Description: r.FormValue("description"),
 		Location: r.FormValue("location"), Start: start, End: end, AllDay: allDay,
 	}); err != nil {
-		s.redirectCalendar(w, r, calendarName, "Fehler: "+err.Error())
+		s.redirectCalendarFrom(w, r, redirectName, from, "Fehler: "+err.Error())
 		return
 	}
-	s.redirectCalendar(w, r, calendarName, "Termin gespeichert")
+	s.redirectCalendarFrom(w, r, redirectName, from, "Termin gespeichert")
+}
+
+// sharedReturnTarget keeps the created calendar as the redirect target unless
+// the request came from the shared view and the calendar is visible there; in
+// that case an empty target returns to the shared view.
+func sharedReturnTarget(ctx context.Context, backend CalendarBackend, calendarName string) string {
+	if calendarName == "" {
+		return ""
+	}
+	cals, err := backend.ListCalendarsWithSharing(ctx)
+	if err != nil {
+		return calendarName
+	}
+	for _, entry := range buildCalendarEntries(cals, nil, "") {
+		if entry.ref == calendarName || strings.EqualFold(entry.cal.Name, calendarName) {
+			if calendarIsShared(entry.cal) {
+				return ""
+			}
+			return entry.ref
+		}
+	}
+	return calendarName
 }
 
 func (s *Server) webCalendarEvent(w http.ResponseWriter, r *http.Request) {
@@ -546,9 +584,18 @@ func formEventTimes(r *http.Request) (time.Time, time.Time, bool, error) {
 }
 
 func (s *Server) redirectCalendar(w http.ResponseWriter, r *http.Request, calendarName, msg string) {
+	s.redirectCalendarFrom(w, r, calendarName, "", msg)
+}
+
+func (s *Server) redirectCalendarFrom(w http.ResponseWriter, r *http.Request, calendarName, from, msg string) {
 	values := url.Values{}
 	if calendarName != "" {
 		values.Set("calendar", calendarName)
+	}
+	if from != "" {
+		if _, err := parseCalendarDate(from); err == nil {
+			values.Set("from", from)
+		}
 	}
 	values.Set("msg", msg)
 	http.Redirect(w, r, s.path("/calendar?"+values.Encode()), http.StatusSeeOther)
