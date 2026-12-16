@@ -22,11 +22,13 @@ type calendarInfo struct {
 	URL     string          `json:"url"`
 	Color   string          `json:"color"`
 	Foreign bool            `json:"foreign,omitempty"`
+	Owner   string          `json:"owner,omitempty"`
 	Shares  []calendarShare `json:"shares,omitempty"`
 }
 
 type calendarShare struct {
 	Email    string `json:"email"`
+	Name     string `json:"name,omitempty"`
 	Access   string `json:"access"`
 	Accepted bool   `json:"accepted"`
 }
@@ -465,7 +467,11 @@ func calendarDisplayName(c *calendarAPIClient, ref string) string {
 func calendarSharingNote(c calendarInfo) string {
 	var parts []string
 	if c.Foreign {
-		parts = append(parts, "belongs to someone else")
+		if strings.TrimSpace(c.Owner) != "" {
+			parts = append(parts, "belongs to "+strings.TrimSpace(c.Owner))
+		} else {
+			parts = append(parts, "belongs to someone else")
+		}
 	}
 	switch len(c.Shares) {
 	case 0:
@@ -492,7 +498,11 @@ func shareNote(s calendarShare) string {
 	if !s.Accepted {
 		state = ", not accepted yet"
 	}
-	return fmt.Sprintf("%s, %s%s", s.Email, s.Access, state)
+	who := strings.TrimSpace(s.Email)
+	if name := strings.TrimSpace(s.Name); name != "" && !strings.EqualFold(name, who) {
+		who = fmt.Sprintf("%s (%s)", name, who)
+	}
+	return fmt.Sprintf("%s, %s%s", who, s.Access, state)
 }
 
 func localDate(s string) string {

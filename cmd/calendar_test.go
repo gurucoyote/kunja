@@ -86,6 +86,20 @@ func TestCalendarAPIClient(t *testing.T) {
 	}
 }
 
+func TestCalendarSharingNoteOwnerAndNames(t *testing.T) {
+	got := calendarSharingNote(calendarInfo{
+		Foreign: true,
+		Owner:   "Other Example",
+		Shares: []calendarShare{{
+			Email: "alice@example.org", Name: "Alice Example", Access: "read-write", Accepted: true,
+		}},
+	})
+	want := " (belongs to Other Example, shared with Alice Example (alice@example.org), read-write)"
+	if got != want {
+		t.Fatalf("sharing note = %q, want %q", got, want)
+	}
+}
+
 func TestCalendarAPIClientNotConfiguredError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)

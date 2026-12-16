@@ -36,6 +36,7 @@ type fakeCalendarBackend struct {
 	deletedCalendar string
 	deletedUID      string
 	findPrefix      string
+	sharingCalls    int
 }
 
 func (f *fakeCalendarBackend) ListCalendars(context.Context) ([]caldav.Calendar, error) {
@@ -46,6 +47,9 @@ func (f *fakeCalendarBackend) ListCalendars(context.Context) ([]caldav.Calendar,
 }
 
 func (f *fakeCalendarBackend) ListCalendarsWithSharing(context.Context) ([]caldav.Calendar, error) {
+	f.mu.Lock()
+	f.sharingCalls++
+	f.mu.Unlock()
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -164,7 +168,7 @@ func TestCalendarUnconfigured(t *testing.T) {
 func TestCalendarAPI(t *testing.T) {
 	backend := &fakeCalendarBackend{
 		calendars: []caldav.Calendar{
-			{ID: "Privat", Name: "Privat", URL: "/cal/privat/"},
+			{ID: "Privat", Name: "Privat", URL: "/cal/privat/", Owner: "Martin Example", Shares: []caldav.Share{{Email: "alice@example.org", Name: "Alice Example", Access: "read-write", Accepted: true}}},
 			{ID: "Arbeit", Name: "Arbeit", URL: "/cal/arbeit/"},
 		},
 		events: []caldav.EventSummary{
@@ -178,6 +182,21 @@ func TestCalendarAPI(t *testing.T) {
 	list := cals["list"].([]any)
 	if len(list) != 2 || list[0].(map[string]any)["name"] != "Privat" {
 		t.Fatalf("calendars = %v", cals)
+	}
+	first := list[0].(map[string]any)
+	if first["owner"] != "Martin Example" {
+		t.Errorf("calendar owner in API = %v, want Martin Example", first["owner"])
+	}
+	shares, ok := first["shares"].([]any)
+	if !ok || len(shares) != 1 {
+		t.Fatalf("calendar shares in API = %v", first["shares"])
+	}
+	share := shares[0].(map[string]any)
+	if share["email"] != "alice@example.org" || share["name"] != "Alice Example" || share["access"] != "read-write" || share["accepted"] != true {
+		t.Errorf("share JSON = %v", share)
+	}
+	if backend.sharingCalls == 0 {
+		t.Errorf("calendar list API did not read sharing metadata")
 	}
 
 	// Default range: today through seven days ahead, local midnight bounds.
@@ -264,7 +283,7 @@ func TestCalendarSharedMultiView(t *testing.T) {
 		`<span class="context">Alle geteilten</span>`,
 		`href="/calendar?from=2026-12-15" aria-current="page">Alle geteilten</a>`,
 		`<select id="c-calendar" name="calendar" required>`,
-		`<option value="Familie" selected>Familie</option>`,
+		`<option value="Familie" selected>Familie - geteilt mit pe@example.org</option>`,
 		`<option value="Privat">Privat</option>`,
 		`<details class="more-calendars">`,
 		`<summary>Weitere</summary>`,
@@ -338,7 +357,7 @@ func TestCalendarSharedMultiView(t *testing.T) {
 	if !strings.Contains(body, `<option value="Privat" selected>Privat</option>`) {
 		t.Errorf("single calendar form does not preselect Privat")
 	}
-	if !strings.Contains(body, `href="/calendar?calendar=Privat&amp;from=2026-12-15" aria-current="page">Privat</a>`) {
+	if !strings.Contains(body, `href="/calendar?calendar=Privat&amp;from=2026-12-15" aria-current="page"><span class="cal-name">Privat</span></a>`) {
 		t.Errorf("single calendar tab is not marked current")
 	}
 	if !strings.Contains(body, `href="/calendar?calendar=Privat&amp;from=2026-12-22"`) {
@@ -366,6 +385,63 @@ func TestCalendarSharedMultiView(t *testing.T) {
 	}
 	if !strings.Contains(body, "Arbeitstermin") || strings.Contains(body, "Familietermin") {
 		t.Errorf("chosen period events wrong")
+	}
+}
+
+func TestCalendarDuplicateNamesShownDistinct(t *testing.T) {
+	backend := &fakeCalendarBackend{
+		calendars: []caldav.Calendar{
+			{ID: "Privat", Name: "Privat", URL: "/cal/one/", Owner: "Martin Example", Shares: []caldav.Share{{Name: "Pe Example", Email: "pe@example.org", Access: "read-write", Accepted: true}}},
+			{ID: "Privat", Name: "Privat", URL: "/cal/two/", Owner: "Petra Example", Foreign: true},
+			{ID: "Arbeit", Name: "Arbeit", URL: "/cal/work/", Owner: "Martin Example"},
+		},
+		eventsByCalendar: map[string][]caldav.EventSummary{
+			"one": {{UID: "ev-1", Summary: "Termin eins", Start: "2026-12-16T10:00:00+01:00", End: "2026-12-16T11:00:00+01:00"}},
+			"two": {{UID: "ev-2", Summary: "Termin zwei", Start: "2026-12-16T11:00:00+01:00", End: "2026-12-16T12:00:00+01:00"}},
+		},
+	}
+	web, _, _ := newCalendarEnv(t, backend)
+
+	status, body := web.get("/calendar")
+	if status != 200 {
+		t.Fatalf("GET /calendar = %d", status)
+	}
+	for _, want := range []string{
+		`<span class="cal-name">Privat [one]</span> <span class="cal-meta">mein Kalender, geteilt mit Pe Example (pe@example.org)</span>`,
+		`<span class="cal-name">Privat [two]</span> <span class="cal-meta">von Petra Example</span>`,
+		`href="/calendar?calendar=one&amp;from=2026-12-15"`,
+		`href="/calendar?calendar=two&amp;from=2026-12-15"`,
+		`<option value="one" selected>Privat [one] - mein Kalender, geteilt mit Pe Example (pe@example.org)</option>`,
+		`<option value="two">Privat [two] - von Petra Example</option>`,
+		`<span class="calendar">Privat [one]</span>`,
+		`<span class="calendar">Privat [two]</span>`,
+		`href="/calendar/event?calendar=one&amp;uid=ev-1"`,
+		`href="/calendar/event?calendar=two&amp;uid=ev-2"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("duplicate calendar page missing %q", want)
+		}
+	}
+	if strings.Contains(body, "calendar?calendar=Privat") {
+		t.Errorf("duplicate calendars still use the ambiguous display name in links")
+	}
+	if !strings.Contains(body, `aria-label="Privat [one], mein Kalender, geteilt mit Pe Example (pe@example.org)"`) {
+		t.Errorf("duplicate calendar tab aria-label missing metadata")
+	}
+
+	// Selecting the second duplicate must reach the second calendar, not the first.
+	status, body = web.get("/calendar?calendar=two")
+	if status != 200 {
+		t.Fatalf("GET /calendar?calendar=two = %d", status)
+	}
+	if !strings.Contains(body, `<span class="context">Privat [two]</span>`) {
+		t.Errorf("selected duplicate context missing")
+	}
+	if !strings.Contains(body, "Termin zwei") || strings.Contains(body, "Termin eins") {
+		t.Errorf("selected duplicate did not show only its own event")
+	}
+	if !strings.Contains(body, `<option value="two" selected>Privat [two] - von Petra Example</option>`) {
+		t.Errorf("selected duplicate form did not preselect the second calendar")
 	}
 }
 

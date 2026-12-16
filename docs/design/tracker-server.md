@@ -448,6 +448,13 @@ planning and scheduling next to the tasks.
   events in the period are in the collapsed "Weitere" disclosure. The
   "Neuer Termin" form stays below the event list and has a labelled calendar
   select. Single calendars keep the `?calendar=<name>` view.
+  Calendar links, event labels and form options read the owner principal
+  display name and visible shares (`DAV:owner`, accepted and pending invites),
+  showing "mein Kalender", "von <owner>" or "geteilt mit <names>". Duplicate
+  display names get a short URL ID in the link label and a stable reference
+  (short ID, URL fallback) in `?calendar=` and form values so selecting a
+  duplicate reaches the correct calendar; unique names keep the plain name.
+  The calendar list API uses the same sharing metadata (`owner`, `shares`).
 - Web UI, CLI and MCP consume the API like every other endpoint; no client
   talks CalDAV directly. MCP exposes the calendar tools for agents.
 - Later: matching due dates with existing events.

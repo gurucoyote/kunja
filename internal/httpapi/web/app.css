@@ -77,6 +77,7 @@ nav.projects {
 nav.projects a {
   display: inline-flex;
   align-items: center;
+  gap: 0.35rem;
   padding: 0.4rem 0.7rem;
   min-height: 2.75rem;
   border-radius: 0.4rem;
@@ -90,6 +91,8 @@ nav.projects a[aria-current="page"] {
   background: var(--accent);
   color: #fff;
 }
+.cal-meta { color: var(--muted); font-size: 0.9em; }
+nav.projects a[aria-current="page"] .cal-meta { color: inherit; }
 main { padding-bottom: 3rem; }
 h1 { font-size: 1.35rem; font-weight: 600; margin: 1.1rem 0 0.8rem; }
 h2 { font-size: 1.05rem; font-weight: 600; margin: 1.6rem 0 0.6rem; }

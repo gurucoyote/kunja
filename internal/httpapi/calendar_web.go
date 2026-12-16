@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"sort"
@@ -13,17 +14,32 @@ import (
 )
 
 type calendarTabView struct {
-	Name    string
-	Current bool
+	Name        string
+	Ref         string
+	Label       string
+	Meta        string
+	OptionLabel string
+	AriaLabel   string
+	Current     bool
+}
+
+type calendarEntry struct {
+	cal         caldav.Calendar
+	ref         string
+	label       string
+	meta        string
+	optionLabel string
+	ariaLabel   string
 }
 
 type calendarEventRow struct {
-	UID       string
-	Calendar  string
-	Summary   string
-	AriaLabel string
-	TimeLabel string
-	Location  string
+	UID           string
+	Calendar      string
+	CalendarLabel string
+	Summary       string
+	AriaLabel     string
+	TimeLabel     string
+	Location      string
 }
 
 type calendarDay struct {
@@ -44,6 +60,125 @@ func calendarIsShared(c caldav.Calendar) bool {
 		}
 	}
 	return false
+}
+
+// calendarShortID matches the CLI's short display identifier derived from the
+// calendar URL. It is used to disambiguate duplicate display names.
+func calendarShortID(c caldav.Calendar) string {
+	path := strings.TrimSuffix(c.URL, "/")
+	if i := strings.LastIndex(path, "/"); i >= 0 {
+		path = path[i+1:]
+	}
+	if len(path) > 8 {
+		path = path[:8]
+	}
+	if path == "" {
+		return "?"
+	}
+	return path
+}
+
+func calendarNameKey(name string) string {
+	return strings.ToLower(strings.TrimSpace(name))
+}
+
+func calendarShareLabel(s caldav.Share) string {
+	name := strings.TrimSpace(s.Name)
+	email := strings.TrimSpace(s.Email)
+	var label string
+	switch {
+	case name != "" && email != "" && !strings.EqualFold(name, email):
+		label = name + " (" + email + ")"
+	case name != "":
+		label = name
+	default:
+		label = email
+	}
+	if label == "" {
+		label = "?"
+	}
+	if !s.Accepted {
+		label += " (angefragt)"
+	}
+	return label
+}
+
+func calendarMeta(c caldav.Calendar) string {
+	var parts []string
+	if c.Foreign {
+		if owner := strings.TrimSpace(c.Owner); owner != "" {
+			parts = append(parts, "von "+owner)
+		} else {
+			parts = append(parts, "von anderem Konto")
+		}
+	} else if strings.TrimSpace(c.Owner) != "" {
+		parts = append(parts, "mein Kalender")
+	}
+	if len(c.Shares) > 0 {
+		labels := make([]string, 0, len(c.Shares))
+		for _, share := range c.Shares {
+			labels = append(labels, calendarShareLabel(share))
+		}
+		parts = append(parts, "geteilt mit "+strings.Join(labels, ", "))
+	}
+	return strings.Join(parts, ", ")
+}
+
+func buildCalendarEntries(cals []caldav.Calendar) []calendarEntry {
+	counts := make(map[string]int, len(cals))
+	for _, cal := range cals {
+		counts[calendarNameKey(cal.Name)]++
+	}
+	nameSet := make(map[string]bool, len(cals))
+	for _, cal := range cals {
+		nameSet[calendarNameKey(cal.Name)] = true
+	}
+	used := make(map[string]bool, len(cals))
+	entries := make([]calendarEntry, len(cals))
+	for i, cal := range cals {
+		dup := counts[calendarNameKey(cal.Name)] > 1
+		ref := cal.Name
+		id := calendarShortID(cal)
+		if dup {
+			ref = id
+			if ref == "" || ref == "?" || strings.EqualFold(ref, cal.Name) || nameSet[calendarNameKey(ref)] || used[calendarNameKey(ref)] {
+				if cal.URL != "" {
+					ref = cal.URL
+				}
+			}
+		}
+		used[calendarNameKey(ref)] = true
+		label := cal.Name
+		if dup {
+			label = fmt.Sprintf("%s [%s]", cal.Name, id)
+		}
+		meta := calendarMeta(cal)
+		optionLabel := label
+		ariaLabel := label
+		if meta != "" {
+			optionLabel = label + " - " + meta
+			ariaLabel = label + ", " + meta
+		}
+		entries[i] = calendarEntry{
+			cal: cal, ref: ref, label: label, meta: meta,
+			optionLabel: optionLabel, ariaLabel: ariaLabel,
+		}
+	}
+	return entries
+}
+
+func findCalendarEntry(entries []calendarEntry, selected string) int {
+	for i, entry := range entries {
+		if entry.ref == selected {
+			return i
+		}
+	}
+	for i, entry := range entries {
+		if strings.EqualFold(entry.cal.Name, selected) {
+			return i
+		}
+	}
+	return -1
 }
 
 type calendarPage struct {
@@ -108,12 +243,20 @@ func (s *Server) webCalendar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	selected := r.URL.Query().Get("calendar")
-	page.Calendar = selected
 	page.SharedView = selected == ""
-	if page.SharedView {
-		page.Context = "Alle geteilten"
+	page.Calendar = selected
+	entries := buildCalendarEntries(cals)
+	selectedIdx := -1
+	if !page.SharedView {
+		selectedIdx = findCalendarEntry(entries, selected)
+		if selectedIdx >= 0 {
+			page.Calendar = entries[selectedIdx].ref
+			page.Context = entries[selectedIdx].label
+		} else {
+			page.Context = selected
+		}
 	} else {
-		page.Context = selected
+		page.Context = "Alle geteilten"
 	}
 
 	now := s.Now().In(time.Local)
@@ -134,68 +277,75 @@ func (s *Server) webCalendar(w http.ResponseWriter, r *http.Request) {
 	page.PrevFrom = from.AddDate(0, 0, -7).Format(tracker.DateLayout)
 	page.NextFrom = from.AddDate(0, 0, 7).Format(tracker.DateLayout)
 
-	eventsByCalendar := make(map[string][]caldav.EventSummary, len(cals))
-	hasEvents := make(map[string]bool, len(cals))
-	for _, cal := range cals {
-		events, err := backend.ListEvents(ctx, cal.Name, from, end)
+	eventsByCalendar := make(map[string][]caldav.EventSummary, len(entries))
+	hasEvents := make(map[string]bool, len(entries))
+	for _, entry := range entries {
+		events, err := backend.ListEvents(ctx, entry.ref, from, end)
 		if err != nil {
 			page.Error = "Kalender nicht erreichbar: " + err.Error()
 			renderTemplate(w, "calendar.html", page)
 			return
 		}
-		eventsByCalendar[cal.Name] = events
+		eventsByCalendar[entry.ref] = events
 		if len(events) > 0 {
-			hasEvents[cal.Name] = true
+			hasEvents[entry.ref] = true
 		}
 	}
-	for _, cal := range cals {
-		tab := calendarTabView{Name: cal.Name, Current: !page.SharedView && cal.Name == selected}
-		if hasEvents[cal.Name] {
+	for i, entry := range entries {
+		tab := calendarTabView{
+			Name: entry.cal.Name, Ref: entry.ref, Label: entry.label, Meta: entry.meta,
+			OptionLabel: entry.optionLabel, AriaLabel: entry.ariaLabel, Current: i == selectedIdx,
+		}
+		if hasEvents[entry.ref] {
 			page.Calendars = append(page.Calendars, tab)
 		} else {
 			page.MoreCalendars = append(page.MoreCalendars, tab)
 		}
 	}
-	formCalendar := selected
+	formCalendar := ""
+	if selectedIdx >= 0 {
+		formCalendar = entries[selectedIdx].ref
+	}
 	if formCalendar == "" {
-		for _, cal := range cals {
-			if calendarIsShared(cal) {
-				formCalendar = cal.Name
+		for i, entry := range entries {
+			if calendarIsShared(entry.cal) {
+				formCalendar = entries[i].ref
 				break
 			}
 		}
 	}
-	if formCalendar == "" && len(cals) > 0 {
-		formCalendar = cals[0].Name
+	if formCalendar == "" && len(entries) > 0 {
+		formCalendar = entries[0].ref
 	}
-	for _, cal := range cals {
+	for _, entry := range entries {
 		page.FormCalendars = append(page.FormCalendars, calendarTabView{
-			Name: cal.Name, Current: cal.Name == formCalendar,
+			Name: entry.cal.Name, Ref: entry.ref, Label: entry.label, Meta: entry.meta,
+			OptionLabel: entry.optionLabel, AriaLabel: entry.ariaLabel, Current: entry.ref == formCalendar,
 		})
 	}
 
 	page.ShowCalendar = page.SharedView
 	byDay := map[string][]calendarEventRow{}
-	for _, cal := range cals {
+	for i, entry := range entries {
 		if page.SharedView {
-			if !calendarIsShared(cal) {
+			if !calendarIsShared(entry.cal) {
 				continue
 			}
-		} else if cal.Name != selected {
+		} else if i != selectedIdx {
 			continue
 		}
-		for _, ev := range eventsByCalendar[cal.Name] {
+		for _, ev := range eventsByCalendar[entry.ref] {
 			date := eventDate(ev.Start)
 			if date == "" {
 				continue
 			}
 			row := calendarEventRow{
-				UID: ev.UID, Calendar: cal.Name, Summary: ev.Summary,
-				TimeLabel: eventTimeLabel(ev), Location: ev.Location,
+				UID: ev.UID, Calendar: entry.ref, CalendarLabel: entry.label,
+				Summary: ev.Summary, TimeLabel: eventTimeLabel(ev), Location: ev.Location,
 			}
 			row.AriaLabel = row.TimeLabel + ": " + ev.Summary
-			if page.ShowCalendar && cal.Name != "" {
-				row.AriaLabel += ", " + cal.Name
+			if page.ShowCalendar && entry.ariaLabel != "" {
+				row.AriaLabel += ", " + entry.ariaLabel
 			}
 			if ev.Location != "" {
 				row.AriaLabel += ", " + ev.Location

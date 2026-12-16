@@ -10,10 +10,11 @@ type Calendar struct {
 	Name  string `json:"name"`
 	URL   string `json:"url"`
 	Color string `json:"color"`
-	// Foreign is true when the calendar belongs to someone else and was
-	// shared with this account.
+	// Foreign is true when the calendar belongs to another account.
 	Foreign bool `json:"foreign,omitempty"`
-	// Shares lists the people this calendar is shared with.
+	// Owner is the display name of the calendar owner's principal.
+	Owner string `json:"owner,omitempty"`
+	// Shares lists the other people this calendar is shared with.
 	Shares []Share `json:"shares,omitempty"`
 }
 

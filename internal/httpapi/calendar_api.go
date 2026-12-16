@@ -82,7 +82,7 @@ func (s *Server) handleCalendarList(w http.ResponseWriter, r *http.Request, _ tr
 		writeCalendarError(w, err)
 		return
 	}
-	cals, err := backend.ListCalendars(r.Context())
+	cals, err := backend.ListCalendarsWithSharing(r.Context())
 	if err != nil {
 		writeCalendarError(w, err)
 		return

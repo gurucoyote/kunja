@@ -134,7 +134,10 @@ sehen (fremde/geteilte Kalender oder eigene Kalender mit mindestens einer
 angenommenen Freigabe), und nennt bei jedem Termin den Kalender. Kalender mit
 Terminen im gewählten Zeitraum stehen als Reiter vorn, Kalender ohne Termine
 darin unter „Weitere“. Das Formular „Neuer Termin“ steht unter der
-Terminliste und hat eine sichtbare Kalenderauswahl.
+Terminliste und hat eine sichtbare Kalenderauswahl. Kalenderlinks und
+Auswahlfelder nennen Besitzer und Freigaben; bei gleichen Namen wird eine
+kurze Kennung aus der Kalender-URL angehängt (z. B. `Privat [17DC73C8]`), und
+die Kennung sorgt auch dafür, dass der richtige Kalender geöffnet wird.
 
 ## Export und Import
 

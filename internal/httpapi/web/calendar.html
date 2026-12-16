@@ -35,13 +35,13 @@
 {{else}}
 <nav aria-label="Kalender" class="projects">
 <a href="{{$.BasePath}}calendar{{if .From}}?from={{.From}}{{end}}"{{if .SharedView}} aria-current="page"{{end}}>Alle geteilten</a>
-{{range .Calendars}}<a href="{{$.BasePath}}calendar?calendar={{urlquery .Name}}{{if $.From}}&amp;from={{$.From}}{{end}}"{{if .Current}} aria-current="page"{{end}}>{{.Name}}</a>
+{{range .Calendars}}<a href="{{$.BasePath}}calendar?calendar={{urlquery .Ref}}{{if $.From}}&amp;from={{$.From}}{{end}}"{{if .Current}} aria-current="page"{{end}}{{if .Meta}} aria-label="{{.AriaLabel}}"{{end}}><span class="cal-name">{{.Label}}</span>{{if .Meta}} <span class="cal-meta">{{.Meta}}</span>{{end}}</a>
 {{end}}</nav>
 {{if .MoreCalendars}}
 <details class="more-calendars">
 <summary>Weitere</summary>
 <nav aria-label="Weitere Kalender" class="projects">
-{{range .MoreCalendars}}<a href="{{$.BasePath}}calendar?calendar={{urlquery .Name}}{{if $.From}}&amp;from={{$.From}}{{end}}"{{if .Current}} aria-current="page"{{end}}>{{.Name}}</a>
+{{range .MoreCalendars}}<a href="{{$.BasePath}}calendar?calendar={{urlquery .Ref}}{{if $.From}}&amp;from={{$.From}}{{end}}"{{if .Current}} aria-current="page"{{end}}{{if .Meta}} aria-label="{{.AriaLabel}}"{{end}}><span class="cal-name">{{.Label}}</span>{{if .Meta}} <span class="cal-meta">{{.Meta}}</span>{{end}}</a>
 {{end}}</nav>
 </details>
 {{end}}
@@ -59,7 +59,7 @@
 {{range .Events}}
 <li><a class="event-row" href="{{$.BasePath}}calendar/event?calendar={{urlquery .Calendar}}&amp;uid={{urlquery .UID}}" aria-label="{{.AriaLabel}}">
 <span class="title">{{.Summary}}</span>
-<span class="meta" aria-hidden="true"><span class="time">{{.TimeLabel}}</span>{{if $.ShowCalendar}}<span class="calendar">{{.Calendar}}</span>{{end}}{{if .Location}}<span class="location">{{.Location}}</span>{{end}}</span>
+<span class="meta" aria-hidden="true"><span class="time">{{.TimeLabel}}</span>{{if $.ShowCalendar}}<span class="calendar">{{.CalendarLabel}}</span>{{end}}{{if .Location}}<span class="location">{{.Location}}</span>{{end}}</span>
 </a></li>
 {{end}}
 </ul>
@@ -73,7 +73,7 @@
 <h2>Neuer Termin</h2>
 <p><label for="c-calendar">Kalender</label>
 <select id="c-calendar" name="calendar" required>
-{{range .FormCalendars}}<option value="{{.Name}}"{{if .Current}} selected{{end}}>{{.Name}}</option>
+{{range .FormCalendars}}<option value="{{.Ref}}"{{if .Current}} selected{{end}}>{{.OptionLabel}}</option>
 {{end}}</select></p>
 <p><label for="c-summary">Titel</label>
 <input id="c-summary" name="summary" type="text" required></p>

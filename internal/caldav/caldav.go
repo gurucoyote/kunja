@@ -160,6 +160,11 @@ func (c *Client) ListCalendarsWithSharing(ctx context.Context) ([]Calendar, erro
 	if err != nil {
 		return nil, err
 	}
+	own := c.principalInfo(ctx, c.principalPath)
+	if email := normalizeEmail(c.config.Username); email != "" {
+		own.Addresses = append(own.Addresses, email)
+	}
+	ownerCache := map[string]principalInfo{normalizePath(c.principalPath): own}
 	for i := range cals {
 		url, err := c.ensureURL(cals[i].URL)
 		if err != nil {
@@ -169,8 +174,19 @@ func (c *Client) ListCalendarsWithSharing(ctx context.Context) ([]Calendar, erro
 		if err != nil {
 			continue // a server without sharing answers keeps the calendar
 		}
-		cals[i].Foreign = answer.Foreign
-		cals[i].Shares = answer.Shares
+		owner := own
+		if key := normalizePath(answer.Owner); key != "" && key != normalizePath(c.principalPath) {
+			if cached, ok := ownerCache[key]; ok {
+				owner = cached
+			} else {
+				owner = c.principalInfo(ctx, answer.Owner)
+				ownerCache[key] = owner
+			}
+		}
+		foreign, ownerName, shares := resolveSharing(answer, c.principalPath, own, owner)
+		cals[i].Foreign = foreign
+		cals[i].Owner = ownerName
+		cals[i].Shares = shares
 	}
 	return cals, nil
 }
