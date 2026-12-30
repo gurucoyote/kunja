@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -172,6 +173,30 @@ func TestDashboardTabsRowsAndOrder(t *testing.T) {
 	}
 	if strings.Contains(body, `<span class="project">Haushalt</span>`) {
 		t.Errorf("project label shown inside project tab")
+	}
+}
+
+func TestDashboardRowMenuStaysHiddenUntilActivated(t *testing.T) {
+	c, _ := newWeb(t)
+	c.setup()
+	api := &apiClient{t: t, base: c.base, client: c.client}
+	p := api.do("POST", "/api/projects", map[string]any{"title": "Haushalt"}, 201)
+	api.do("POST", "/api/tasks", map[string]any{"project_id": p["id"], "title": "Miete"}, 201)
+
+	status, body := c.get("/")
+	if status != 200 {
+		t.Fatalf("GET / = %d", status)
+	}
+	if !strings.Contains(body, `<div class="row-menu" hidden>`) {
+		t.Fatalf("row menu is not hidden in dashboard markup")
+	}
+	status, css := c.get("/static/app.css")
+	if status != 200 {
+		t.Fatalf("GET /static/app.css = %d", status)
+	}
+	hiddenRule := regexp.MustCompile(`(?s)\.row-menu\[hidden\]\s*\{[^}]*display:\s*none`)
+	if !hiddenRule.MatchString(css) {
+		t.Fatalf("app.css does not force display:none for hidden row menus; .row-menu display rule overrides the hidden attribute")
 	}
 }
 

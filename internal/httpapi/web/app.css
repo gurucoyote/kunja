@@ -137,6 +137,7 @@ a.task-row .meta span + span::before { content: " \00b7 "; color: var(--line); }
   gap: 0.4rem;
   padding: 0.2rem 0.2rem 0.8rem;
 }
+.row-menu[hidden] { display: none; }
 .row-menu form { margin: 0; }
 .empty { color: var(--muted); }
 .meta-detail { margin: 1rem 0; }
